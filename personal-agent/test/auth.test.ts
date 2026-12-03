@@ -17,7 +17,7 @@ describe('password hashing', () => {
   it('verifies the right password and rejects the wrong one', async () => {
     expect(await verifyPassword('düzgün-parol-123', hash)).toBe(true);
     expect(await verifyPassword('səhv', hash)).toBe(false);
-    expect(hash.startsWith('scrypt$')).toBe(true);
+    expect(hash.startsWith('scrypt:')).toBe(true);
   });
 });
 

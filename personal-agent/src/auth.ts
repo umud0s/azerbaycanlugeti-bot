@@ -9,11 +9,12 @@ const scrypt = promisify(crypto.scrypt) as (pw: string, salt: Buffer, len: numbe
 export async function hashPassword(plain: string): Promise<string> {
   const salt = crypto.randomBytes(16);
   const key = await scrypt(plain.normalize('NFKC'), salt, 64);
-  return `scrypt$${salt.toString('hex')}$${key.toString('hex')}`;
+  // ':' ayırıcısı seçilib ki, hash `.env` və docker compose-da `$` kimi şərh olunmasın.
+  return `scrypt:${salt.toString('hex')}:${key.toString('hex')}`;
 }
 
 export async function verifyPassword(plain: string, stored: string): Promise<boolean> {
-  const [tag, saltHex, keyHex] = stored.split('$');
+  const [tag, saltHex, keyHex] = stored.split(':');
   if (tag !== 'scrypt' || !saltHex || !keyHex) return false;
   const expected = Buffer.from(keyHex, 'hex');
   const actual = await scrypt(plain.normalize('NFKC'), Buffer.from(saltHex, 'hex'), expected.length);

@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "tsx watch src/server.ts",
-    "start": "tsx src/server.ts",
+    "start": "node --env-file-if-exists=.env --import tsx src/server.ts",
     "build:web": "node scripts/build-web.mjs",
     "test": "vitest run",
     "test:e2e": "vitest run --config vitest.e2e.config.ts"
