@@ -12,6 +12,8 @@ export type ResourceSpec = {
   decorate?: (row: Record<string, unknown>) => Record<string, unknown>;
   /** Silməzdən əvvəl çağırılır; sətir qaytarsa 409 verilir. */
   beforeDelete?: (id: number) => string | null;
+  /** Yazmazdan əvvəl sahələr arası yoxlama və hesablanmış sahələr. existing yalnız dəyişiklikdə (PATCH) verilir. */
+  prepare?: (data: Record<string, unknown>, existing?: Record<string, unknown>) => { data: Record<string, unknown> } | { error: string };
 };
 
 function constraintReply(e: unknown): { code: number; error: string } | null {
@@ -50,12 +52,15 @@ export function registerCrud(app: FastifyInstance, db: Db, spec: ResourceSpec): 
   app.post(base, async (req, reply) => {
     const parsed = spec.create.safeParse(req.body ?? {});
     if (!parsed.success) return reply.code(400).send({ error: 'VALIDATION', issues: parsed.error.issues });
-    const keys = Object.keys(parsed.data).filter((k) => parsed.data[k] !== undefined);
+    const prep = spec.prepare ? spec.prepare({ ...parsed.data }) : { data: parsed.data as Record<string, unknown> };
+    if ('error' in prep) return reply.code(400).send({ error: prep.error });
+    const values = prep.data;
+    const keys = Object.keys(values).filter((k) => values[k] !== undefined);
     const sql = keys.length
       ? `INSERT INTO ${spec.table} (${keys.join(',')}) VALUES (${keys.map(() => '?').join(',')})`
       : `INSERT INTO ${spec.table} DEFAULT VALUES`;
     try {
-      const info = db.prepare(sql).run(...keys.map((k) => parsed.data[k] as never));
+      const info = db.prepare(sql).run(...keys.map((k) => values[k] as never));
       return reply.code(201).send(get(Number(info.lastInsertRowid)));
     } catch (e) {
       const c = constraintReply(e);
@@ -66,14 +71,18 @@ export function registerCrud(app: FastifyInstance, db: Db, spec: ResourceSpec): 
 
   app.patch(`${base}/:id`, async (req, reply) => {
     const id = Number((req.params as { id: string }).id);
-    if (!get(id)) return reply.code(404).send({ error: 'NOT_FOUND' });
+    const existing = get(id);
+    if (!existing) return reply.code(404).send({ error: 'NOT_FOUND' });
     const parsed = patchSchema.safeParse(req.body ?? {});
     if (!parsed.success) return reply.code(400).send({ error: 'VALIDATION', issues: parsed.error.issues });
-    const keys = Object.keys(parsed.data).filter((k) => parsed.data[k] !== undefined);
+    const prep = spec.prepare ? spec.prepare({ ...parsed.data }, existing) : { data: parsed.data as Record<string, unknown> };
+    if ('error' in prep) return reply.code(400).send({ error: prep.error });
+    const values = prep.data;
+    const keys = Object.keys(values).filter((k) => values[k] !== undefined);
     if (keys.length) {
       try {
         db.prepare(`UPDATE ${spec.table} SET ${keys.map((k) => `${k} = ?`).join(',')}, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?`)
-          .run(...keys.map((k) => parsed.data[k] as never), id);
+          .run(...keys.map((k) => values[k] as never), id);
       } catch (e) {
         const c = constraintReply(e);
         if (c) return reply.code(c.code).send({ error: c.error });

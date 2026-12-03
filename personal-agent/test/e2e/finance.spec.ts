@@ -97,6 +97,7 @@ describe('finance screens', () => {
     await page.click('[data-add]');
     await page.selectOption('#f_0', 'İşıq');
     await page.fill('#f_1', '58');
+    await page.fill('#f_2', '2027-01-20');
     await page.click('[data-sheet-save]');
     await page.waitForSelector('.item .pill');
     await page.click('.item');
@@ -109,6 +110,47 @@ describe('finance screens', () => {
     await page.close();
   });
 
+  it('a debt has a category and a pay type; monthly needs an amount; a full installment moves the next date', async () => {
+    const { page } = await newPhone(browser);
+    await login(page, srv.url);
+    await addAccount(page, 'A', '1000');
+    await openLeaf(page, 'borclar');
+    await page.click('[data-add]');
+    // yeni borcda ağlabatan seçimlər hazır gəlir
+    expect(await page.inputValue('#f_1')).toBe('bank');
+    expect(await page.inputValue('#f_4')).toBe('monthly');
+    const cats = await page.$$eval('#f_1 option', (o) => o.map((x) => x.textContent));
+    expect(cats).toEqual(expect.arrayContaining(['Bank krediti', 'Lombard', 'Lizinq', 'Dost', 'Ev və ipoteka']));
+    expect(await page.$$eval('#f_4 option', (o) => o.map((x) => x.textContent))).toEqual(['Aylıq', 'İllik', 'Birdəfəlik']);
+
+    await page.fill('#f_0', 'Kapital Bank');
+    await page.fill('#f_3', '1200');
+    await page.fill('#f_6', '2027-01-31');
+    await page.click('[data-sheet-save]'); // hər ödənişin məbləği yoxdur
+    await page.waitForFunction(() => document.getElementById('sheet-err')?.textContent?.includes('hər ödənişin məbləğini'));
+    await page.fill('#f_5', '100');
+    await page.click('[data-sheet-save]');
+    await page.waitForSelector('.item .amt');
+    const meta = await page.textContent('.item .m');
+    expect(meta).toContain('Bank krediti · Aylıq');
+    expect(meta).toMatch(/hər dəfə 100\s₼/);
+    expect(meta).toContain('Növbəti ödəniş: 31 yan');
+
+    // kateqoriya süzgəci
+    await page.click('[data-chip="cat:lombard"]');
+    await page.waitForSelector('.empty');
+    await page.click('[data-chip="cat:bank"]');
+    await page.waitForSelector('.item');
+
+    // tam taksit ödənəndə növbəti tarix bir ay irəli keçir
+    await page.click('.item');
+    await page.click('[data-sheet-extra="0"]');
+    await page.fill('#f_0', '100');
+    await page.click('[data-sheet-save]');
+    await page.waitForFunction(() => document.querySelector('.item .m')?.textContent?.includes('Növbəti ödəniş: 28 fev'));
+    await page.close();
+  });
+
   it('a debt payment lowers the remaining amount', async () => {
     const { page } = await newPhone(browser);
     await login(page, srv.url);
@@ -116,7 +158,10 @@ describe('finance screens', () => {
     await openLeaf(page, 'borclar');
     await page.click('[data-add]');
     await page.fill('#f_0', 'Elçin');
-    await page.fill('#f_2', '200');
+    await page.selectOption('#f_1', 'friend');
+    await page.fill('#f_3', '200');
+    await page.selectOption('#f_4', 'once');
+    await page.fill('#f_6', '2027-01-20');
     await page.click('[data-sheet-save]');
     await page.waitForSelector('.item .amt');
     await page.click('.item');

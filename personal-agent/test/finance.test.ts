@@ -97,7 +97,7 @@ describe('debts', () => {
   it('a payment lowers the remaining debt and records an expense; overpaying is rejected', async () => {
     const { call } = await makeApp();
     const a = await acct(call, 'A', 50000);
-    const d = (await call('POST', '/api/debts', { person: 'Elçin', direction: 'i_owe', principal_q: 20000 })).json().id as number;
+    const d = (await call('POST', '/api/debts', { person: 'Elçin', direction: 'i_owe', principal_q: 20000, due_date: '2026-12-20' })).json().id as number;
     expect((await call('POST', `/api/debts/${d}/payments`, { amount_q: 5000, account_id: a, at: '2026-12-02T08:00:00Z' })).statusCode).toBe(201);
     const list = (await call('GET', '/api/debts')).json() as { id: number; remaining_q: number }[];
     expect(list.find((x) => x.id === d)!.remaining_q).toBe(15000);
@@ -108,7 +108,7 @@ describe('debts', () => {
   it('money owed to me comes in as income', async () => {
     const { call } = await makeApp();
     const a = await acct(call, 'A', 0);
-    const d = (await call('POST', '/api/debts', { person: 'Tural', direction: 'owed_to_me', principal_q: 45000 })).json().id as number;
+    const d = (await call('POST', '/api/debts', { person: 'Tural', direction: 'owed_to_me', principal_q: 45000, due_date: '2026-12-20' })).json().id as number;
     await call('POST', `/api/debts/${d}/payments`, { amount_q: 10000, account_id: a, at: '2026-12-02T08:00:00Z' });
     const accounts = (await call('GET', '/api/accounts')).json() as { balance_q: number }[];
     expect(accounts[0].balance_q).toBe(10000);

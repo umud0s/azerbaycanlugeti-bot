@@ -3,7 +3,7 @@ export type Opt = [string, string];
 export type Field = {
   key: string;
   label: string;
-  kind: 'text' | 'select' | 'money' | 'int' | 'datetime' | 'date' | 'ref';
+  kind: 'text' | 'select' | 'money' | 'int' | 'decimal' | 'datetime' | 'date' | 'ref';
   required?: boolean;
   /** Məbləğ sahəsində 0 yazmağa icazə (başlanğıc qalıq, yığılıb). */
   allowZero?: boolean;

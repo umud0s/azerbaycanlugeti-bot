@@ -4,6 +4,7 @@ import { formatAmount } from '../../src/money/amount.js';
 import { bakuDay } from '../../src/money/dates.js';
 import { fmtDateTime, fmtDay, bakuToday, bakuNowLocal, isoToBakuLocal as bakuLocal, qToInput } from './time.js';
 import { crudForm, pillFor, sum, withBlank } from './specs-common.js';
+import { DEBT_CATEGORIES, DEBT_CATEGORY_LABELS, PAY_TYPES, PAY_TYPE_LABELS, categoryLabel, payTypeLabel } from '../../src/debts.js';
 import type { ActionDef, Field, Opt, Spec } from './types.js';
 
 const month = () => bakuToday().slice(0, 7);
@@ -100,24 +101,61 @@ export const financeSpecs: Spec[] = [
     id: 'borclar', parent: 'maliyye', title: 'Borclar', addLabel: 'Yeni borc',
     load: async () => ({ ...(await loadBase()), debts: await api<any[]>('GET', '/debts') }),
     homeText: (d) => `Mən ${formatAmount(sum(d.debts.filter((x: any) => x.direction === 'i_owe').map((x: any) => x.remaining_q)))} borcluyam`,
-    tiles: (d) => [
-      { k: 'Mənim borcum', v: formatAmount(sum(d.debts.filter((x: any) => x.direction === 'i_owe').map((x: any) => x.remaining_q))), alert: d.debts.some((x: any) => x.direction === 'i_owe' && x.remaining_q > 0) },
-      { k: 'Mənə borclular', v: formatAmount(sum(d.debts.filter((x: any) => x.direction === 'owed_to_me').map((x: any) => x.remaining_q))) },
+    tiles: (d) => {
+      const open = d.debts.filter((x: any) => x.direction === 'i_owe' && x.remaining_q > 0);
+      // aylıq yük: aylıq taksitlər + illik taksitlərin on ikidə biri
+      const load = sum(open.map((x: any) => {
+        const pay = Math.min(x.installment_q ?? x.remaining_q, x.remaining_q);
+        return x.pay_type === 'monthly' ? pay : x.pay_type === 'yearly' ? Math.round(pay / 12) : 0;
+      }));
+      return [
+        { k: 'Mənim borcum', v: formatAmount(sum(open.map((x: any) => x.remaining_q))), alert: open.length > 0 },
+        { k: 'Mənə borclular', v: formatAmount(sum(d.debts.filter((x: any) => x.direction === 'owed_to_me').map((x: any) => x.remaining_q))) },
+        { k: 'Aylıq yük', v: formatAmount(load) },
+      ];
+    },
+    chips: [
+      { id: '', label: 'Hamısı' }, { id: 'i_owe', label: 'Borcum' }, { id: 'owed_to_me', label: 'Mənə borclular' },
+      ...DEBT_CATEGORIES.map((c) => ({ id: `cat:${c}`, label: DEBT_CATEGORY_LABELS[c] })),
     ],
-    chips: [{ id: '', label: 'Hamısı' }, { id: 'i_owe', label: 'Borcum' }, { id: 'owed_to_me', label: 'Mənə borclular' }],
-    rows: (d, chip) => d.debts.filter((x: any) => !chip || x.direction === chip).map((x: any) => ({
-      item: x, title: x.person,
-      meta: [x.direction === 'i_owe' ? 'Mən borcluyam' : 'Mənə borcludur', x.due_date && `Son tarix: ${fmtDay(x.due_date)}`, x.plan_note].filter(Boolean).join(' · '),
-      amount: formatAmount(x.remaining_q), late: x.direction === 'i_owe' && x.remaining_q > 0 && !!x.due_date && x.due_date < bakuToday(),
-      pill: x.remaining_q === 0 ? (['Bağlanıb', 'done'] as const) : undefined,
-    })),
-    form: crudForm('/debts', [
-      { key: 'person', label: 'Kim', kind: 'text', required: true },
+    rows: (d, chip) => d.debts
+      .filter((x: any) => !chip || (chip.startsWith('cat:') ? x.category === chip.slice(4) : x.direction === chip))
+      .map((x: any) => {
+        const open = x.remaining_q > 0;
+        const days = x.due_date ? Math.round((Date.parse(`${x.due_date}T00:00:00Z`) - Date.parse(`${bakuToday()}T00:00:00Z`)) / 86_400_000) : null;
+        const late = open && days !== null && days < 0;
+        const near = open && days !== null && days >= 0 && days <= 1;
+        const pay = x.pay_type !== 'once' && x.installment_q ? `hər dəfə ${formatAmount(x.installment_q)}` : null;
+        return {
+          item: x, title: x.person,
+          meta: [
+            `${categoryLabel(x.category)} · ${payTypeLabel(x.pay_type)}`,
+            x.direction === 'i_owe' ? 'Mən borcluyam' : 'Mənə borcludur',
+            pay,
+            open && x.due_date && `${x.pay_type === 'once' ? 'Ödəniş tarixi' : 'Növbəti ödəniş'}: ${fmtDay(x.due_date)}`,
+            x.end_date && `Son ödəniş: ${fmtDay(x.end_date)}`,
+            x.rate_pct != null && `Faiz: ${x.rate_pct}%`,
+            x.plan_note,
+          ].filter(Boolean).join(' · '),
+          amount: formatAmount(x.remaining_q), late: x.direction === 'i_owe' && late,
+          pill: !open ? (['Bağlanıb', 'done'] as const) : late ? (['Gecikib', 'late'] as const) : near ? ([days === 0 ? 'Bu gün' : 'Sabah', 'wait'] as const) : undefined,
+        };
+      }),
+    form: {
+      ...crudForm('/debts', [
+      { key: 'person', label: 'Kimə / hansı qurum', kind: 'text', required: true, placeholder: 'məs. Kapital Bank, Elçin' },
+      { key: 'category', label: 'Kateqoriya', kind: 'select', options: DEBT_CATEGORIES.map((c) => [c, DEBT_CATEGORY_LABELS[c]] as Opt) },
       { key: 'direction', label: 'İstiqamət', kind: 'select', options: [['i_owe', 'Mən borcluyam'], ['owed_to_me', 'Mənə borcludur']] },
-      { key: 'principal_q', label: 'Məbləğ, ₼', kind: 'money', required: true },
-      { key: 'due_date', label: 'Son tarix', kind: 'date' },
-      { key: 'plan_note', label: 'Ödəniş planı', kind: 'text' },
+      { key: 'principal_q', label: 'Ümumi məbləğ, ₼', kind: 'money', required: true },
+      { key: 'pay_type', label: 'Ödəniş növü', kind: 'select', options: PAY_TYPES.map((p) => [p, PAY_TYPE_LABELS[p]] as Opt) },
+      { key: 'installment_q', label: 'Hər ödənişin məbləği, ₼', kind: 'money', placeholder: 'aylıq və illik üçün məcburidir' },
+      { key: 'due_date', label: 'Növbəti ödəniş tarixi (1 gün əvvəl xatırladılır)', kind: 'date', required: true },
+      { key: 'end_date', label: 'Son ödəniş tarixi', kind: 'date' },
+      { key: 'rate_pct', label: 'İllik faiz, %', kind: 'decimal' },
+      { key: 'plan_note', label: 'Qeyd', kind: 'text' },
     ], 'Yeni borc', 'Borcu düzəlt'),
+      initial: (item): Record<string, string> => (item ? {} : { category: 'bank', direction: 'i_owe', pay_type: 'monthly' }),
+    },
     actions: (item) => item.remaining_q > 0 ? [{
       label: 'Ödəniş yaz',
       fields: [
@@ -150,7 +188,7 @@ export const financeSpecs: Spec[] = [
     form: crudForm('/bills', [
       { key: 'service', label: 'Xidmət', kind: 'select', required: true, options: ['İşıq', 'Qaz', 'Su', 'İnternet', 'Mobil', 'Mənzil xidməti'].map((x) => [x, x] as Opt) },
       { key: 'amount_q', label: 'Məbləğ, ₼', kind: 'money', required: true },
-      { key: 'due_date', label: 'Son tarix', kind: 'date' },
+      { key: 'due_date', label: 'Ödəniş tarixi (1 gün əvvəl xatırladılır)', kind: 'date', required: true },
       { key: 'meter_reading', label: 'Sayğac göstəricisi', kind: 'text' },
     ], 'Yeni ödəniş', 'Ödənişi düzəlt'),
     actions: (item) => item.status === 'paid' ? [] : [{

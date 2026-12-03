@@ -40,6 +40,9 @@ export function convertValues(fields: Field[], raw: Record<string, string>, mode
       const n = Number(v);
       if (!Number.isInteger(n)) throw new Error(`«${f.label}» düzgün deyil.`);
       val = n;
+    } else if (f.kind === 'decimal') {
+      if (!/^\d+([.,]\d+)?$/.test(v)) throw new Error(`«${f.label}» düzgün deyil.`);
+      val = Number(v.replace(',', '.'));
     } else if (f.kind === 'datetime') {
       try { val = bakuLocalToIso(v); } catch { throw new Error(`«${f.label}» düzgün deyil.`); }
     } else {
@@ -87,7 +90,7 @@ export function openSheet(o: SheetOpts): void {
       html += `<select id="${id}" data-key="${esc(f.key)}">${opts.map(([v, l]) => `<option value="${esc(v)}"${v === val ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
     } else {
       const type = f.kind === 'datetime' ? 'datetime-local' : f.kind === 'date' ? 'date' : 'text';
-      const mode = f.kind === 'money' ? ' inputmode="decimal"' : f.kind === 'int' ? ' inputmode="numeric"' : '';
+      const mode = f.kind === 'money' || f.kind === 'decimal' ? ' inputmode="decimal"' : f.kind === 'int' ? ' inputmode="numeric"' : '';
       html += `<input id="${id}" data-key="${esc(f.key)}" type="${type}"${mode} autocomplete="off" placeholder="${esc(f.placeholder ?? '')}" value="${esc(val)}">`;
     }
     html += '</div>';

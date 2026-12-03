@@ -4,14 +4,18 @@ import type { FastifyInstance } from 'fastify';
 import type { Db } from '../db/index.js';
 import { registerCrud, text, reqText, moneyQ } from './crud.js';
 import { accountBalance, budgetStatus, forecast30, type Tx } from '../money/balances.js';
-import { bakuDay, bakuMonth, periodRange, type Period } from '../money/dates.js';
+import { bakuDay, bakuMonth, periodRange, nextDueDate, type Period } from '../money/dates.js';
+import { DEBT_CATEGORIES, PAY_TYPES, type PayType } from '../debts.js';
 import { materializeRecurring, type Recurring } from '../money/recurring.js';
 import { rangeSummary, expenseByCategory } from '../money/reports.js';
 
 type Row = Record<string, unknown>;
 const nowIso = () => new Date().toISOString();
 const isoAt = z.string().datetime({ offset: true });
-const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((v) => {
+  const d = new Date(`${v}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().startsWith(v);
+}, 'Tarix mövcud deyil');
 const monthRe = /^\d{4}-\d{2}$/;
 const signedQ = z.number().int().min(-1_000_000_000_000).max(1_000_000_000_000);
 const id = z.number().int().positive();
@@ -120,8 +124,20 @@ export function registerFinance(app: FastifyInstance, db: Db): void {
   registerCrud(app, db, {
     path: 'debts', table: 'debts', searchFields: ['person', 'plan_note'], orderBy: 'due_date IS NULL, due_date, id',
     create: z.object({
-      person: reqText(), direction: z.enum(['i_owe', 'owed_to_me']), principal_q: moneyQ, due_date: day.nullish(), plan_note: text().nullish(),
+      person: reqText(), direction: z.enum(['i_owe', 'owed_to_me']), principal_q: moneyQ,
+      category: z.enum(DEBT_CATEGORIES).optional(), pay_type: z.enum(PAY_TYPES).optional(),
+      installment_q: moneyQ.nullish(), rate_pct: z.number().min(0).max(1000).nullish(),
+      due_date: day, end_date: day.nullish(), plan_note: text().nullish(),
     }),
+    prepare: (data, existing) => {
+      const m = { ...existing, ...data } as Record<string, unknown>;
+      const payType = (m.pay_type as string | undefined) ?? 'once';
+      if (payType !== 'once' && !m.installment_q) return { error: 'INSTALLMENT_REQUIRED' };
+      if (m.installment_q && m.principal_q && (m.installment_q as number) > (m.principal_q as number)) return { error: 'INSTALLMENT_TOO_BIG' };
+      if (m.end_date && m.due_date && (m.end_date as string) < (m.due_date as string)) return { error: 'END_BEFORE_DUE' };
+      if (typeof data.due_date === 'string') data.due_day = Number(data.due_date.slice(8, 10));
+      return { data };
+    },
     decorate: (d) => {
       const paid = one<{ s: number }>('SELECT COALESCE(SUM(amount_q),0) AS s FROM debt_payments WHERE debt_id = ?', d.id)!.s;
       return { ...d, paid_q: paid, remaining_q: (d.principal_q as number) - paid };
@@ -129,7 +145,7 @@ export function registerFinance(app: FastifyInstance, db: Db): void {
   });
   app.post('/api/debts/:id/payments', async (req, reply) => {
     const did = Number((req.params as { id: string }).id);
-    const debt = one<{ id: number; person: string; direction: string; principal_q: number }>('SELECT * FROM debts WHERE id = ?', did);
+    const debt = one<{ id: number; person: string; direction: string; principal_q: number; pay_type: PayType; installment_q: number | null; due_date: string | null; due_day: number | null; end_date: string | null }>('SELECT * FROM debts WHERE id = ?', did);
     if (!debt) return reply.code(404).send({ error: 'NOT_FOUND' });
     const p = z.object({ amount_q: moneyQ, account_id: id, at: isoAt.optional() }).safeParse(req.body ?? {});
     if (!p.success) return reply.code(400).send({ error: 'VALIDATION', issues: p.error.issues });
@@ -144,7 +160,14 @@ export function registerFinance(app: FastifyInstance, db: Db): void {
         category_id: owe ? categoryId('Borc ödənişi', 'expense') : categoryId('Digər', 'income'),
         note: owe ? `Borc ödənişi: ${debt.person}` : `Borc qaytarıldı: ${debt.person}`,
       });
-      return Number(db.prepare('INSERT INTO debt_payments(debt_id, amount_q, at, account_id) VALUES(?,?,?,?)').run(did, p.data.amount_q, at, p.data.account_id).lastInsertRowid);
+      const info = db.prepare('INSERT INTO debt_payments(debt_id, amount_q, at, account_id) VALUES(?,?,?,?)').run(did, p.data.amount_q, at, p.data.account_id);
+      // Aylıq və illik borcda tam taksit ödənəndə növbəti ödəniş tarixi irəli keçir; qalıq qalmayıbsa, dəyişmir.
+      const left = debt.principal_q - paid - p.data.amount_q;
+      if (debt.pay_type !== 'once' && debt.due_date && left > 0 && p.data.amount_q >= (debt.installment_q ?? Infinity)) {
+        const next = nextDueDate(debt.due_date, debt.pay_type, debt.due_day ?? Number(debt.due_date.slice(8, 10)), debt.end_date);
+        db.prepare("UPDATE debts SET due_date = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?").run(next, did);
+      }
+      return Number(info.lastInsertRowid);
     })();
     return reply.code(201).send(one('SELECT * FROM debt_payments WHERE id = ?', pid));
   });
@@ -153,7 +176,7 @@ export function registerFinance(app: FastifyInstance, db: Db): void {
   registerCrud(app, db, {
     path: 'bills', table: 'bills', searchFields: ['service'], orderBy: 'due_date IS NULL, due_date, id',
     create: z.object({
-      service: reqText(), amount_q: moneyQ, due_date: day.nullish(),
+      service: reqText(), amount_q: moneyQ, due_date: day,
       status: z.enum(['waiting', 'paid', 'late']).optional(), meter_reading: text().nullish(),
     }),
   });

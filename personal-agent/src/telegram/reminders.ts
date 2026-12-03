@@ -1,4 +1,7 @@
 import type { Db } from '../db/index.js';
+import { addDays, bakuDay } from '../money/dates.js';
+import { formatAmount } from '../money/amount.js';
+import { categoryLabel, payTypeLabel } from '../debts.js';
 
 export type Reminder = { key: string; text: string };
 
@@ -34,6 +37,15 @@ function collect(rows: Row[], kind: string, label: string, now: number, defaultB
   }
 }
 
+/** Ödənişdən 1 gün əvvəl, Bakı vaxtı ilə səhər 09:00 (= 05:00 UTC); ödəniş günü gecə yarısına qədər hələ də göndərilir. */
+function dayBefore(kind: string, id: number, due: string, text: (when: string) => string, now: number, out: Reminder[]): void {
+  const start = Date.parse(`${addDays(due, -1)}T05:00:00Z`);
+  const end = Date.parse(`${due}T20:00:00Z`);
+  if (Number.isNaN(start) || now < start || now >= end) return;
+  const today = bakuDay(new Date(now).toISOString());
+  out.push({ key: `${kind}:${id}:${due}`, text: text(today === due ? 'Bu gün' : 'Sabah') });
+}
+
 /** Vaxtı gəlmiş, hələ göndərilməmiş xatırlatmalar. Göndərilənlərin qeydi çağıran tərəfdədir. */
 export function dueReminders(db: Db, nowDate: Date): Reminder[] {
   const now = nowDate.getTime();
@@ -50,6 +62,20 @@ export function dueReminders(db: Db, nowDate: Date): Reminder[] {
     "SELECT id, title, at, remind_before_min AS before FROM health_entries WHERE at IS NOT NULL AND status = 'planned'",
   ).all() as Row[];
   collect(health, 'health', 'Sağlamlıq', now, null, out);
+  const debts = db.prepare(
+    `SELECT d.id, d.person, d.direction, d.category, d.pay_type, d.due_date, d.installment_q,
+            d.principal_q - COALESCE((SELECT SUM(amount_q) FROM debt_payments p WHERE p.debt_id = d.id), 0) AS left_q
+     FROM debts d WHERE d.due_date IS NOT NULL`,
+  ).all() as { id: number; person: string; direction: string; category: string; pay_type: string; due_date: string; installment_q: number | null; left_q: number }[];
+  for (const d of debts.filter((x) => x.left_q > 0)) {
+    const amount = formatAmount(Math.min(d.installment_q ?? d.left_q, d.left_q));
+    const info = `${categoryLabel(d.category)} · ${payTypeLabel(d.pay_type)}`;
+    dayBefore('debt', d.id, d.due_date, (when) => (d.direction === 'i_owe'
+      ? `${when} ödəniş günüdür: ${d.person}\n${amount} · ${info}`
+      : `${when} ${d.person} sizə ödəniş etməlidir\n${amount} · ${info}`), now, out);
+  }
+  const bills = db.prepare("SELECT id, service, amount_q, due_date FROM bills WHERE status IN ('waiting','late') AND due_date IS NOT NULL").all() as { id: number; service: string; amount_q: number; due_date: string }[];
+  for (const b of bills) dayBefore('bill', b.id, b.due_date, (when) => `${when} kommunal ödəniş günüdür: ${b.service}\n${formatAmount(b.amount_q)}`, now, out);
   const sent = db.prepare('SELECT 1 FROM sent_notifications WHERE key = ?');
   return out.filter((r) => !sent.get(r.key));
 }

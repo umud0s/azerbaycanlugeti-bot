@@ -38,3 +38,21 @@ export function periodRange(period: Period, day: string): { from: string; to: st
   const from = addDays(day, -((dow + 6) % 7));
   return { from, to: addDays(from, 6) };
 }
+
+/** 'YYYY-MM' ayına n ay əlavə edir (mənfi də ola bilər). */
+export function addMonths(month: string, n: number): string {
+  const [y, m] = month.split('-').map(Number);
+  const t = y * 12 + (m - 1) + n;
+  return `${Math.floor(t / 12)}-${String((t % 12) + 1).padStart(2, '0')}`;
+}
+
+/**
+ * Növbəti ödəniş tarixi. Aylıq: +1 ay, illik: +12 ay; gün həmişə ilkin gündür (31 → fevralda 28, martda yenə 31).
+ * Son tarix (endDate) varsa, ondan sonraya keçmir.
+ */
+export function nextDueDate(due: string, payType: 'monthly' | 'yearly' | 'once', dueDay: number, endDate?: string | null): string {
+  if (payType === 'once') return due;
+  const next = dueDayFor(addMonths(due.slice(0, 7), payType === 'monthly' ? 1 : 12), dueDay);
+  if (endDate && next > endDate) return endDate > due ? endDate : due;
+  return next;
+}
