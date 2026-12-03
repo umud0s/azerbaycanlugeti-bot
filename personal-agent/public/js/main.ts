@@ -4,6 +4,7 @@ import { showLogin } from './screens/login.js';
 import { homeView } from './screens/home.js';
 import { sectionView } from './screens/section.js';
 import { leafView, handleLeafClick } from './screens/leaf.js';
+import { settingsView, handleSettingsClick } from './screens/settings.js';
 import { closeSheet, esc, toast } from './ui.js';
 
 const app = document.getElementById('app')!;
@@ -14,7 +15,8 @@ async function render(): Promise<void> {
   const h = location.hash.replace('#', '');
   try {
     let html: string;
-    if (SECTIONS.some((s) => s.id === h)) html = await sectionView(h);
+    if (h === 'ayarlar') html = await settingsView();
+    else if (SECTIONS.some((s) => s.id === h)) html = await sectionView(h);
     else if (SPECS.some((s) => s.id === h)) html = await leafView(h, () => void render());
     else html = await homeView();
     if (token !== renderToken) return;
@@ -44,6 +46,7 @@ document.addEventListener('click', (e) => {
   if (el.closest('[data-logout]')) { void api('POST', '/logout').then(() => showLogin(app, start)); return; }
   const go = el.closest<HTMLElement>('[data-go]');
   if (go) { location.hash = go.dataset.go!; return; }
+  if (handleSettingsClick(el, () => void render())) return;
   if (!handleLeafClick(el)) return;
 });
 

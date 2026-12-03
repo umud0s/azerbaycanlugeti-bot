@@ -36,6 +36,9 @@ const MESSAGES: Record<string, string> = {
   IN_USE: 'Bu qeyd başqa yerdə istifadə olunur.',
   TOO_MANY_ATTEMPTS: 'Çox cəhd oldu. 15 dəqiqə sonra yenidən yoxlayın.',
   BAD_PASSWORD: 'Parol səhvdir.',
+  BAD_TOKEN: 'Token düzgün deyil. BotFather-in verdiyi tokeni tam kopyalayın.',
+  NOT_LINKED: 'Telegram hələ bağlanmayıb.',
+  SEND_FAILED: 'Telegram mesajı göndərə bilmədi. Bir az sonra yenidən yoxlayın.',
 };
 export function errorText(e: unknown): string {
   if (e instanceof ApiError) return MESSAGES[e.code] ?? 'Xəta baş verdi. Yenidən yoxlayın.';

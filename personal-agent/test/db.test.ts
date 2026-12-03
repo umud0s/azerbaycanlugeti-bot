@@ -7,7 +7,7 @@ describe('migrations', () => {
     migrate(db);
     migrate(db);
     const row = db.prepare('SELECT MAX(version) AS v FROM schema_version').get() as { v: number };
-    expect(row.v).toBe(1);
+    expect(row.v).toBe(2);
   });
   it('rejects a bad transaction kind', () => {
     const db = openDb(':memory:');
