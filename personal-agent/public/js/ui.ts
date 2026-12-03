@@ -33,6 +33,7 @@ export function convertValues(fields: Field[], raw: Record<string, string>, mode
     if (v === '') {
       if (f.required) throw new Error(`«${f.label}» boş ola bilməz.`);
     } else if (f.kind === 'money') {
+      if (f.allowZero && /^0([.,]0{1,2})?$/.test(v)) { out[f.key] = 0; continue; }
       try { val = parseAmount(v); } catch { throw new Error(`«${f.label}» düzgün məbləğ deyil.`); }
     } else if (f.kind === 'int' || f.kind === 'ref') {
       const n = Number(v);

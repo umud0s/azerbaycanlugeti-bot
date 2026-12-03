@@ -5,6 +5,8 @@ export type Field = {
   label: string;
   kind: 'text' | 'select' | 'money' | 'int' | 'datetime' | 'date' | 'ref';
   required?: boolean;
+  /** Məbləğ sahəsində 0 yazmağa icazə (başlanğıc qalıq, yığılıb). */
+  allowZero?: boolean;
   options?: Opt[] | ((d: any) => Opt[]);
   placeholder?: string;
 };

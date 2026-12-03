@@ -4,5 +4,6 @@
     "strict": true, "esModuleInterop": true, "skipLibCheck": true, "noEmit": true,
     "lib": ["ES2023", "DOM"]
   },
-  "include": ["src", "test", "public/js", "scripts"]
+  "include": ["src", "test", "public/js", "scripts"],
+  "exclude": ["test/e2e"]
 }

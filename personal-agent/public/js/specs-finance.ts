@@ -90,7 +90,7 @@ export const financeSpecs: Spec[] = [
     form: crudForm('/accounts', [
       { key: 'name', label: 'Hesab adı', kind: 'text', required: true },
       { key: 'kind', label: 'Növ', kind: 'select', options: Object.entries(KIND) as Opt[] },
-      { key: 'opening_balance_q', label: 'Başlanğıc qalıq, ₼', kind: 'money' },
+      { key: 'opening_balance_q', label: 'Başlanğıc qalıq, ₼', kind: 'money', allowZero: true },
     ], 'Yeni hesab', 'Hesabı düzəlt'),
     topActions: [transferAction],
   },
@@ -217,7 +217,7 @@ export const financeSpecs: Spec[] = [
     form: crudForm('/savings-goals', [
       { key: 'name', label: 'Hədəf', kind: 'text', required: true },
       { key: 'target_q', label: 'Məbləğ, ₼', kind: 'money', required: true },
-      { key: 'saved_q', label: 'Yığılıb, ₼', kind: 'money' },
+      { key: 'saved_q', label: 'Yığılıb, ₼', kind: 'money', allowZero: true },
       { key: 'due_date', label: 'Son tarix', kind: 'date' },
       { key: 'monthly_q', label: 'Aylıq ayrılan, ₼', kind: 'money' },
     ], 'Yeni hədəf', 'Hədəfi düzəlt'),

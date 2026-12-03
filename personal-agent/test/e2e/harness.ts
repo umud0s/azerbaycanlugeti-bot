@@ -25,7 +25,7 @@ export async function startServer() {
   migrate(db);
   const app = buildApp({ config, db });
   const url = await app.listen({ port: 0, host: '127.0.0.1' });
-  return { app, db, url, close: () => app.close() };
+  return { app, db, url, close: async () => { (app.server as unknown as { closeAllConnections?: () => void }).closeAllConnections?.(); await app.close(); } };
 }
 
 export async function launch(): Promise<Browser> {
