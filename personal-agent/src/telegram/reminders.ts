@@ -37,6 +37,12 @@ function collect(rows: Row[], kind: string, label: string, now: number, defaultB
   }
 }
 
+/** Növbəti ödənişin məbləği: taksit (qalıqdan çox olmamaqla); ümumi məbləği olmayan öhdəlikdə sadəcə taksit. */
+export function owedNow(d: { installment_q: number | null; left_q: number | null }): number {
+  if (d.left_q === null) return d.installment_q ?? 0;
+  return Math.min(d.installment_q ?? d.left_q, d.left_q);
+}
+
 /** Ödənişdən 1 gün əvvəl, Bakı vaxtı ilə səhər 09:00 (= 05:00 UTC); ödəniş günü gecə yarısına qədər hələ də göndərilir. */
 function dayBefore(kind: string, id: number, due: string, text: (when: string) => string, now: number, out: Reminder[]): void {
   const start = Date.parse(`${addDays(due, -1)}T05:00:00Z`);
@@ -64,11 +70,11 @@ export function dueReminders(db: Db, nowDate: Date): Reminder[] {
   collect(health, 'health', 'Sağlamlıq', now, null, out);
   const debts = db.prepare(
     `SELECT d.id, d.person, d.direction, d.category, d.pay_type, d.due_date, d.installment_q,
-            d.principal_q - COALESCE((SELECT SUM(amount_q) FROM debt_payments p WHERE p.debt_id = d.id), 0) AS left_q
+            d.principal_q - COALESCE((SELECT SUM(amount_q) FROM debt_payments p WHERE p.debt_id = d.id), 0) AS left_q /* ümumi məbləğ yoxdursa NULL */
      FROM debts d WHERE d.due_date IS NOT NULL`,
-  ).all() as { id: number; person: string; direction: string; category: string; pay_type: string; due_date: string; installment_q: number | null; left_q: number }[];
-  for (const d of debts.filter((x) => x.left_q > 0)) {
-    const amount = formatAmount(Math.min(d.installment_q ?? d.left_q, d.left_q));
+  ).all() as { id: number; person: string; direction: string; category: string; pay_type: string; due_date: string; installment_q: number | null; left_q: number | null }[];
+  for (const d of debts.filter((x) => x.left_q === null || x.left_q > 0)) {
+    const amount = formatAmount(owedNow(d));
     const info = `${categoryLabel(d.category)} · ${payTypeLabel(d.pay_type)}`;
     dayBefore('debt', d.id, d.due_date, (when) => (d.direction === 'i_owe'
       ? `${when} ödəniş günüdür: ${d.person}\n${amount} · ${info}`

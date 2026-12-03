@@ -18,6 +18,12 @@ const loadBase = async () => {
 };
 const firstAccount = (d: any) => String(d.accounts[0]?.id ?? '');
 
+/** Borcun qalığı: ümumi məbləği olmayan öhdəlikdə yoxdur (null), cəmlərə 0 kimi daxil olur. */
+const left = (x: any): number => x.remaining_q ?? 0;
+const isOpen = (x: any): boolean => x.remaining_q === null || x.remaining_q > 0;
+/** Növbəti ödənişin məbləği: taksit, qalıqdan çox olmamaqla. */
+const nextPay = (x: any): number => (x.remaining_q === null ? (x.installment_q ?? 0) : Math.min(x.installment_q ?? x.remaining_q, x.remaining_q));
+
 const accountField = (): Field => ({ key: 'account_id', label: 'Hesab', kind: 'ref', required: true, options: accOpts });
 
 function txSpec(kind: 'income' | 'expense'): Spec {
@@ -100,17 +106,17 @@ export const financeSpecs: Spec[] = [
   {
     id: 'borclar', parent: 'maliyye', title: 'Borclar', addLabel: 'Yeni borc',
     load: async () => ({ ...(await loadBase()), debts: await api<any[]>('GET', '/debts') }),
-    homeText: (d) => `Mən ${formatAmount(sum(d.debts.filter((x: any) => x.direction === 'i_owe').map((x: any) => x.remaining_q)))} borcluyam`,
+    homeText: (d) => `Mən ${formatAmount(sum(d.debts.filter((x: any) => x.direction === 'i_owe').map(left)))} borcluyam`,
     tiles: (d) => {
-      const open = d.debts.filter((x: any) => x.direction === 'i_owe' && x.remaining_q > 0);
-      // aylıq yük: aylıq taksitlər + illik taksitlərin on ikidə biri
+      const open = d.debts.filter((x: any) => x.direction === 'i_owe' && isOpen(x));
+      // aylıq yük: aylıq taksitlər + illik taksitlərin on ikidə biri (ümumi məbləği olmayan öhdəliklər də daxildir)
       const load = sum(open.map((x: any) => {
-        const pay = Math.min(x.installment_q ?? x.remaining_q, x.remaining_q);
+        const pay = nextPay(x);
         return x.pay_type === 'monthly' ? pay : x.pay_type === 'yearly' ? Math.round(pay / 12) : 0;
       }));
       return [
-        { k: 'Mənim borcum', v: formatAmount(sum(open.map((x: any) => x.remaining_q))), alert: open.length > 0 },
-        { k: 'Mənə borclular', v: formatAmount(sum(d.debts.filter((x: any) => x.direction === 'owed_to_me').map((x: any) => x.remaining_q))) },
+        { k: 'Mənim borcum', v: formatAmount(sum(open.map(left))), alert: open.length > 0 },
+        { k: 'Mənə borclular', v: formatAmount(sum(d.debts.filter((x: any) => x.direction === 'owed_to_me').map(left))) },
         { k: 'Aylıq yük', v: formatAmount(load) },
       ];
     },
@@ -121,14 +127,16 @@ export const financeSpecs: Spec[] = [
     rows: (d, chip) => d.debts
       .filter((x: any) => !chip || (chip.startsWith('cat:') ? x.category === chip.slice(4) : x.direction === chip))
       .map((x: any) => {
-        const open = x.remaining_q > 0;
+        const open = isOpen(x);
+        const ongoing = x.remaining_q === null; // ümumi məbləği olmayan davamlı öhdəlik
         const days = x.due_date ? Math.round((Date.parse(`${x.due_date}T00:00:00Z`) - Date.parse(`${bakuToday()}T00:00:00Z`)) / 86_400_000) : null;
         const late = open && days !== null && days < 0;
         const near = open && days !== null && days >= 0 && days <= 1;
-        const pay = x.pay_type !== 'once' && x.installment_q ? `hər dəfə ${formatAmount(x.installment_q)}` : null;
+        const pay = !ongoing && x.pay_type !== 'once' && x.installment_q ? `hər dəfə ${formatAmount(x.installment_q)}` : null;
         return {
           item: x, title: x.person,
           meta: [
+            ongoing ? 'Davamlı öhdəlik' : null,
             `${categoryLabel(x.category)} · ${payTypeLabel(x.pay_type)}`,
             x.direction === 'i_owe' ? 'Mən borcluyam' : 'Mənə borcludur',
             pay,
@@ -137,7 +145,7 @@ export const financeSpecs: Spec[] = [
             x.rate_pct != null && `Faiz: ${x.rate_pct}%`,
             x.plan_note,
           ].filter(Boolean).join(' · '),
-          amount: formatAmount(x.remaining_q), late: x.direction === 'i_owe' && late,
+          amount: ongoing ? `${formatAmount(x.installment_q)} / ${x.pay_type === 'yearly' ? 'il' : 'ay'}` : formatAmount(x.remaining_q), late: x.direction === 'i_owe' && late,
           pill: !open ? (['Bağlanıb', 'done'] as const) : late ? (['Gecikib', 'late'] as const) : near ? ([days === 0 ? 'Bu gün' : 'Sabah', 'wait'] as const) : undefined,
         };
       }),
@@ -146,7 +154,7 @@ export const financeSpecs: Spec[] = [
       { key: 'person', label: 'Kimə / hansı qurum', kind: 'text', required: true, placeholder: 'məs. Kapital Bank, Elçin' },
       { key: 'category', label: 'Kateqoriya', kind: 'select', options: DEBT_CATEGORIES.map((c) => [c, DEBT_CATEGORY_LABELS[c]] as Opt) },
       { key: 'direction', label: 'İstiqamət', kind: 'select', options: [['i_owe', 'Mən borcluyam'], ['owed_to_me', 'Mənə borcludur']] },
-      { key: 'principal_q', label: 'Ümumi məbləğ, ₼', kind: 'money', required: true },
+      { key: 'principal_q', label: 'Ümumi məbləğ, ₼', kind: 'money', placeholder: 'bütöv məbləğ yoxdursa boş buraxın' },
       { key: 'pay_type', label: 'Ödəniş növü', kind: 'select', options: PAY_TYPES.map((p) => [p, PAY_TYPE_LABELS[p]] as Opt) },
       { key: 'installment_q', label: 'Hər ödənişin məbləği, ₼', kind: 'money', placeholder: 'aylıq və illik üçün məcburidir' },
       { key: 'due_date', label: 'Növbəti ödəniş tarixi (1 gün əvvəl xatırladılır)', kind: 'date', required: true },
@@ -156,14 +164,14 @@ export const financeSpecs: Spec[] = [
     ], 'Yeni borc', 'Borcu düzəlt'),
       initial: (item): Record<string, string> => (item ? {} : { category: 'bank', direction: 'i_owe', pay_type: 'monthly' }),
     },
-    actions: (item) => item.remaining_q > 0 ? [{
+    actions: (item) => isOpen(item) ? [{
       label: 'Ödəniş yaz',
       fields: [
         { key: 'amount_q', label: 'Məbləğ, ₼', kind: 'money', required: true },
         accountField(),
         { key: 'at', label: 'Tarix və saat', kind: 'datetime', required: true },
       ],
-      initial: (_i, d) => ({ account_id: firstAccount(d), at: bakuNowLocal(), amount_q: qToInput(item.remaining_q) }),
+      initial: (_i, d) => ({ account_id: firstAccount(d), at: bakuNowLocal(), amount_q: qToInput(nextPay(item)) }),
       run: async (v) => { await api('POST', `/debts/${item.id}/payments`, v); },
     }] : [],
   },

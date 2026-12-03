@@ -47,6 +47,7 @@ const MESSAGES: Record<string, string> = {
   IN_USE: 'Bu qeyd başqa yerdə istifadə olunur.',
   TOO_MANY_ATTEMPTS: 'Çox cəhd oldu. 15 dəqiqə sonra yenidən yoxlayın.',
   BAD_PASSWORD: 'Parol səhvdir.',
+  PRINCIPAL_OR_RECURRING: 'Ümumi məbləğ yoxdursa, ödəniş aylıq və ya illik olmalıdır.',
   INSTALLMENT_REQUIRED: 'Aylıq və illik borc üçün hər ödənişin məbləğini yazın.',
   INSTALLMENT_TOO_BIG: 'Hər ödənişin məbləği ümumi borcdan çox ola bilməz.',
   END_BEFORE_DUE: 'Son ödəniş tarixi növbəti ödənişdən əvvəl ola bilməz.',

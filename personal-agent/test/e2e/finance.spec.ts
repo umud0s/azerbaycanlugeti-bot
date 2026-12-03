@@ -151,6 +151,36 @@ describe('finance screens', () => {
     await page.close();
   });
 
+  it('an obligation without a total (e.g. monthly rent) can be saved, shows the monthly amount and never closes', async () => {
+    const { page } = await newPhone(browser);
+    await login(page, srv.url);
+    await addAccount(page, 'A', '5000');
+    await openLeaf(page, 'borclar');
+    await page.click('[data-add]');
+    await page.fill('#f_0', 'Mənzil icarəsi');
+    // «Ümumi məbləğ» məcburi deyil, boş qalır
+    expect(await page.$eval('#f_3', (el) => (el as HTMLInputElement).value)).toBe('');
+    expect(await page.textContent('label[for="f_3"]')).not.toContain('*');
+    await page.selectOption('#f_4', 'once');
+    await page.fill('#f_5', '500');
+    await page.fill('#f_6', '2027-01-05');
+    await page.click('[data-sheet-save]'); // ümumi məbləğ yox + birdəfəlik = mənasızdır
+    await page.waitForFunction(() => document.getElementById('sheet-err')?.textContent?.includes('aylıq və ya illik'));
+    await page.selectOption('#f_4', 'monthly');
+    await page.click('[data-sheet-save]');
+    await page.waitForSelector('.item .amt');
+    expect((await page.textContent('.item .amt'))!.replace(/\s/g, ' ')).toBe('500 ₼ / ay');
+    expect(await page.textContent('.item .m')).toContain('Davamlı öhdəlik');
+    expect(await tile(page, 'Aylıq yük')).toMatch(/^500\s₼$/);
+    await page.click('.item');
+    await page.click('[data-sheet-extra="0"]');
+    expect(await page.inputValue('#f_0')).toBe('500'); // ödənişin məbləği taksitdən gəlir
+    await page.click('[data-sheet-save]');
+    await page.waitForFunction(() => document.querySelector('.item .m')?.textContent?.includes('Növbəti ödəniş: 5 fevral'));
+    expect(await page.$('.item .pill')).toBeNull(); // bağlanmır
+    await page.close();
+  });
+
   it('a debt payment lowers the remaining amount', async () => {
     const { page } = await newPhone(browser);
     await login(page, srv.url);

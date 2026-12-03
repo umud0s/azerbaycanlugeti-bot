@@ -124,7 +124,7 @@ export function registerFinance(app: FastifyInstance, db: Db): void {
   registerCrud(app, db, {
     path: 'debts', table: 'debts', searchFields: ['person', 'plan_note'], orderBy: 'due_date IS NULL, due_date, id',
     create: z.object({
-      person: reqText(), direction: z.enum(['i_owe', 'owed_to_me']), principal_q: moneyQ,
+      person: reqText(), direction: z.enum(['i_owe', 'owed_to_me']), principal_q: moneyQ.nullish(),
       category: z.enum(DEBT_CATEGORIES).optional(), pay_type: z.enum(PAY_TYPES).optional(),
       installment_q: moneyQ.nullish(), rate_pct: z.number().min(0).max(1000).nullish(),
       due_date: day, end_date: day.nullish(), plan_note: text().nullish(),
@@ -132,6 +132,8 @@ export function registerFinance(app: FastifyInstance, db: Db): void {
     prepare: (data, existing) => {
       const m = { ...existing, ...data } as Record<string, unknown>;
       const payType = (m.pay_type as string | undefined) ?? 'once';
+      // Ümumi məbləğ yoxdursa, bu davamlı öhdəlikdir: aylıq və ya illik olmalı, hər ödənişin məbləği yazılmalıdır.
+      if (m.principal_q == null && payType === 'once') return { error: 'PRINCIPAL_OR_RECURRING' };
       if (payType !== 'once' && !m.installment_q) return { error: 'INSTALLMENT_REQUIRED' };
       if (m.installment_q && m.principal_q && (m.installment_q as number) > (m.principal_q as number)) return { error: 'INSTALLMENT_TOO_BIG' };
       if (m.end_date && m.due_date && (m.end_date as string) < (m.due_date as string)) return { error: 'END_BEFORE_DUE' };
@@ -140,18 +142,18 @@ export function registerFinance(app: FastifyInstance, db: Db): void {
     },
     decorate: (d) => {
       const paid = one<{ s: number }>('SELECT COALESCE(SUM(amount_q),0) AS s FROM debt_payments WHERE debt_id = ?', d.id)!.s;
-      return { ...d, paid_q: paid, remaining_q: (d.principal_q as number) - paid };
+      return { ...d, paid_q: paid, remaining_q: d.principal_q == null ? null : (d.principal_q as number) - paid };
     },
   });
   app.post('/api/debts/:id/payments', async (req, reply) => {
     const did = Number((req.params as { id: string }).id);
-    const debt = one<{ id: number; person: string; direction: string; principal_q: number; pay_type: PayType; installment_q: number | null; due_date: string | null; due_day: number | null; end_date: string | null }>('SELECT * FROM debts WHERE id = ?', did);
+    const debt = one<{ id: number; person: string; direction: string; principal_q: number | null; pay_type: PayType; installment_q: number | null; due_date: string | null; due_day: number | null; end_date: string | null }>('SELECT * FROM debts WHERE id = ?', did);
     if (!debt) return reply.code(404).send({ error: 'NOT_FOUND' });
     const p = z.object({ amount_q: moneyQ, account_id: id, at: isoAt.optional() }).safeParse(req.body ?? {});
     if (!p.success) return reply.code(400).send({ error: 'VALIDATION', issues: p.error.issues });
     if (!one('SELECT id FROM accounts WHERE id = ?', p.data.account_id)) return reply.code(400).send({ error: 'INVALID_REFERENCE' });
     const paid = one<{ s: number }>('SELECT COALESCE(SUM(amount_q),0) AS s FROM debt_payments WHERE debt_id = ?', did)!.s;
-    if (p.data.amount_q > debt.principal_q - paid) return reply.code(400).send({ error: 'OVERPAYMENT' });
+    if (debt.principal_q != null && p.data.amount_q > debt.principal_q - paid) return reply.code(400).send({ error: 'OVERPAYMENT' });
     const at = p.data.at ?? nowIso();
     const pid = db.transaction(() => {
       const owe = debt.direction === 'i_owe';
@@ -162,8 +164,8 @@ export function registerFinance(app: FastifyInstance, db: Db): void {
       });
       const info = db.prepare('INSERT INTO debt_payments(debt_id, amount_q, at, account_id) VALUES(?,?,?,?)').run(did, p.data.amount_q, at, p.data.account_id);
       // Aylıq və illik borcda tam taksit ödənəndə növbəti ödəniş tarixi irəli keçir; qalıq qalmayıbsa, dəyişmir.
-      const left = debt.principal_q - paid - p.data.amount_q;
-      if (debt.pay_type !== 'once' && debt.due_date && left > 0 && p.data.amount_q >= (debt.installment_q ?? Infinity)) {
+      const left = debt.principal_q == null ? null : debt.principal_q - paid - p.data.amount_q; // null: ümumi məbləği olmayan öhdəlik
+      if (debt.pay_type !== 'once' && debt.due_date && (left === null || left > 0) && p.data.amount_q >= (debt.installment_q ?? Infinity)) {
         const next = nextDueDate(debt.due_date, debt.pay_type, debt.due_day ?? Number(debt.due_date.slice(8, 10)), debt.end_date);
         db.prepare("UPDATE debts SET due_date = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?").run(next, did);
       }

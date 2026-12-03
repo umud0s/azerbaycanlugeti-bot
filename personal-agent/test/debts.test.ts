@@ -175,3 +175,73 @@ describe('ödənişdən 1 gün əvvəl xatırlatma', () => {
     expect(t).toMatch(/Borcum · Kapital Bank: 100 ₼ · sabah · Bank krediti, aylıq/);
   });
 });
+
+describe('ümumi məbləği olmayan davamlı öhdəlik', () => {
+  const rent = { person: 'Mənzil icarəsi', direction: 'i_owe', category: 'other', pay_type: 'monthly', installment_q: 500_00, due_date: '2027-01-05' };
+
+  it('ümumi məbləğ olmadan yaradılır; qalıq yoxdur, hər ödənişin məbləği var', async () => {
+    const { call } = await makeApp();
+    const r = await call('POST', '/api/debts', rent);
+    expect(r.statusCode).toBe(201);
+    expect(r.json()).toMatchObject({ principal_q: null, remaining_q: null, installment_q: 50000, pay_type: 'monthly' });
+  });
+  it('ümumi məbləğ də, aylıq/illik də yoxdursa rədd olunur; aylıq olub taksit yoxdursa da', async () => {
+    const { call } = await makeApp();
+    const noTotalOnce = await call('POST', '/api/debts', { ...rent, pay_type: 'once' });
+    expect(noTotalOnce.json()).toEqual({ error: 'PRINCIPAL_OR_RECURRING' });
+    const { installment_q: _i, ...noInst } = rent;
+    expect((await call('POST', '/api/debts', noInst)).json()).toEqual({ error: 'INSTALLMENT_REQUIRED' });
+  });
+  it('ümumi məbləği sonradan boşaltmaq və yazmaq olur', async () => {
+    const { call } = await makeApp();
+    const id = (await call('POST', '/api/debts', { ...rent, principal_q: 6000_00 })).json().id;
+    expect((await call('PATCH', `/api/debts/${id}`, { principal_q: null })).json()).toMatchObject({ principal_q: null, remaining_q: null });
+    expect((await call('PATCH', `/api/debts/${id}`, { principal_q: 6000_00 })).json()).toMatchObject({ principal_q: 600000, remaining_q: 600000 });
+  });
+  it('ödəniş həddsizdir (artıq ödəniş xətası yoxdur), hər tam taksit tarixi bir ay irəli çəkir, heç vaxt bağlanmır', async () => {
+    const { call } = await makeApp();
+    const acc = (await call('POST', '/api/accounts', { name: 'Nağd', opening_balance_q: 100_000_00 })).json().id;
+    const id = (await call('POST', '/api/debts', rent)).json().id;
+    const pay = (a: number) => call('POST', `/api/debts/${id}/payments`, { amount_q: a, account_id: acc, at: '2027-01-04T08:00:00Z' });
+    expect((await pay(500_00)).statusCode).toBe(201);
+    expect((await pay(500_00)).statusCode).toBe(201);
+    const d = (await call('GET', '/api/debts')).json()[0];
+    expect(d).toMatchObject({ due_date: '2027-03-05', paid_q: 100000, remaining_q: null });
+    expect((await pay(200_00)).statusCode).toBe(201); // taksitdən az: tarix dəyişmir
+    expect((await call('GET', '/api/debts')).json()[0].due_date).toBe('2027-03-05');
+  });
+  it('xatırlatma və hesabat məbləği taksitdən götürür; ödənilmiş sayılmır', () => {
+    const d = openDb(':memory:'); migrate(d);
+    d.prepare("INSERT INTO debts(person, direction, principal_q, due_date, category, pay_type, installment_q) VALUES('İcarə','i_owe',NULL,'2026-12-11','other','monthly',50000)").run();
+    const r = dueReminders(d, new Date('2026-12-10T05:00:00Z'));
+    expect(r).toHaveLength(1);
+    expect(flat(r[0].text)).toContain('500 ₼');
+    expect(flat(buildMorningReport(d, new Date('2026-12-10T04:30:00Z')))).toMatch(/Borcum · İcarə: 500 ₼ · sabah/);
+  });
+});
+
+describe('miqrasiya 004: mövcud borclar və ödənişlər qorunur', () => {
+  it('köhnə sxemdəki borc, ödəniş və aralarındakı bağ dəyişməz qalır; sonra məbləğsiz öhdəlik yaratmaq olur', () => {
+    const d = openDb(':memory:');
+    migrate(d, 3);
+    d.prepare("INSERT INTO accounts(name) VALUES('Nağd')").run();
+    d.prepare("INSERT INTO debts(person, direction, principal_q, due_date, category, pay_type, installment_q, due_day) VALUES('Bank','i_owe',120000,'2026-12-31','bank','monthly',10000,31)").run();
+    d.prepare("INSERT INTO debt_payments(debt_id, amount_q, at, account_id) VALUES(1, 10000, '2026-12-01T10:00:00.000Z', 1)").run();
+    d.prepare("INSERT INTO debt_payments(debt_id, amount_q, at, account_id) VALUES(1, 10000, '2026-12-02T10:00:00.000Z', 1)").run();
+
+    migrate(d);
+
+    expect(d.prepare('SELECT person, principal_q, category, pay_type, installment_q, due_day FROM debts').all())
+      .toEqual([{ person: 'Bank', principal_q: 120000, category: 'bank', pay_type: 'monthly', installment_q: 10000, due_day: 31 }]);
+    expect(d.prepare('SELECT COUNT(*) n FROM debt_payments WHERE debt_id = 1').get()).toEqual({ n: 2 });
+    expect(d.pragma('foreign_key_check')).toEqual([]);
+    expect(d.pragma('foreign_keys', { simple: true })).toBe(1); // yenidən işə salınıb
+
+    d.prepare("INSERT INTO debts(person, direction, principal_q, due_date, pay_type, installment_q) VALUES('İcarə','i_owe',NULL,'2027-01-05','monthly',50000)").run();
+    expect(() => d.prepare("INSERT INTO debts(person, direction, principal_q) VALUES('X','i_owe',0)").run()).toThrow(); // CHECK qalır
+    // xarici açar yenə işləyir: borc silinəndə ödənişləri də silinir, mövcud olmayan borca ödəniş yazılmır
+    expect(() => d.prepare("INSERT INTO debt_payments(debt_id, amount_q, at) VALUES(999, 100, '2026-12-01T10:00:00.000Z')").run()).toThrow();
+    d.prepare('DELETE FROM debts WHERE id = 1').run();
+    expect(d.prepare('SELECT COUNT(*) n FROM debt_payments').get()).toEqual({ n: 0 });
+  });
+});

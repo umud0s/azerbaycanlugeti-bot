@@ -2,7 +2,7 @@ import type { Db } from '../db/index.js';
 import { bakuDay, bakuMonth, addDays } from '../money/dates.js';
 import { formatAmount } from '../money/amount.js';
 import { accountBalance, monthSummary, budgetStatus, type Tx } from '../money/balances.js';
-import { bakuHm } from './reminders.js';
+import { bakuHm, owedNow } from './reminders.js';
 import { categoryLabel, payTypeLabel } from '../debts.js';
 
 const WEEKDAYS = ['Bazar', 'Bazar ertəsi', 'Çərşənbə axşamı', 'Çərşənbə', 'Cümə axşamı', 'Cümə', 'Şənbə'];
@@ -50,9 +50,9 @@ export function buildMorningReport(db: Db, now: Date): string {
     `SELECT d.person, d.direction, d.due_date, d.category, d.pay_type, d.installment_q,
             d.principal_q - COALESCE((SELECT SUM(amount_q) FROM debt_payments p WHERE p.debt_id = d.id), 0) AS left_q
      FROM debts d WHERE d.due_date IS NOT NULL AND d.due_date <= ? ORDER BY d.due_date`,
-  ).all(soon) as { person: string; direction: string; due_date: string; category: string; pay_type: string; installment_q: number | null; left_q: number }[];
-  for (const d of debts.filter((x) => x.left_q > 0)) {
-    const amount = formatAmount(Math.min(d.installment_q ?? d.left_q, d.left_q));
+  ).all(soon) as { person: string; direction: string; due_date: string; category: string; pay_type: string; installment_q: number | null; left_q: number | null }[];
+  for (const d of debts.filter((x) => x.left_q === null || x.left_q > 0)) {
+    const amount = formatAmount(owedNow(d));
     pay.push(`${d.direction === 'i_owe' ? 'Borcum' : 'Mənə borcu var'} · ${d.person}: ${amount} · ${whenText(daysBetween(today, d.due_date))} · ${categoryLabel(d.category)}, ${payTypeLabel(d.pay_type).toLocaleLowerCase('az')}`);
   }
   if (pay.length) blocks.push(`Ödənişlər:\n${pay.map((p) => `• ${p}`).join('\n')}`);
