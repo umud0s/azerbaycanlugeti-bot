@@ -21,7 +21,7 @@
 }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-html, body { margin: 0; }
+html, body { margin: 0; background: var(--bg); }
 body {
   background: var(--bg); color: var(--ink);
   font-family: var(--font); font-weight: 600; font-size: var(--tb); line-height: 1.3;
@@ -45,7 +45,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 .hello { padding: 10px 0 4px; }
 .hello .date { margin: 0 0 6px; }
 .hello h1 { margin: 0; font-size: 20px; font-weight: 700; color: var(--mute); }
-.home { display: flex; flex-direction: column; gap: 30px; padding: 6px 0 28px; perspective: 1100px; }
+.home { display: flex; flex-direction: column; gap: 24px; padding: 2px 0 20px; perspective: 1100px; }
 
 /* Üç böyük kart: havada üzən klaviatura düymələri. Yan divar (--side) düymənin qalınlığıdır, gövdə yuxarıdan işıqlanır,
    üzərindəki yazılar isə düymənin səthinə qazılmış kimi görünür. */
@@ -55,8 +55,8 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
   --glow: rgba(3,33,26,.5);
   --cut-top: #c9d9d1; --cut-bot: #fbf8ec; --cut-dark: rgba(0,0,0,.55); --cut-light: rgba(255,255,255,.26);
   position: relative; isolation: isolate; color: var(--cut-bot);
-  display: flex; flex-direction: column; justify-content: space-between; gap: 28px;
-  min-height: clamp(190px, 27vh, 250px); padding: 26px 24px 24px; border-radius: 34px; width: 100%;
+  display: flex; flex-direction: column; justify-content: space-between; gap: 12px;
+  min-height: clamp(94px, calc((100dvh - 372px) / 3), 176px); padding: 18px 20px 16px; border-radius: 28px; width: 100%;
   background: linear-gradient(180deg, var(--top) 0%, var(--mid) 46%, var(--bot) 100%);
   box-shadow:
     inset 0 2px 1px var(--rim),
@@ -78,7 +78,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 }
 .card1 h2, .card1 .sub, .card1 svg { position: relative; }
 .card1 h2 {
-  margin: -.2em 0; padding: .2em 0; font-size: var(--t1); font-weight: 800; line-height: 1; letter-spacing: -.01em;
+  margin: -.2em 0; padding: .2em 0; font-size: clamp(34px, 10.5vw, 46px); font-weight: 800; line-height: 1; letter-spacing: -.01em;
   color: transparent; background: linear-gradient(180deg, var(--cut-top) 0%, var(--cut-bot) 70%); -webkit-background-clip: text; background-clip: text;
   filter: drop-shadow(0 -1px 0 var(--cut-dark)) drop-shadow(0 1.5px 0 var(--cut-light));
 }
@@ -91,11 +91,11 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 
 .c-accent { --top: #5568ff; --mid: #2438ff; --bot: #1a2bd6; --side: #0a1479; --glow: rgba(10,20,121,.5); --cut-top: #d6dbff; }
 .c-soft {
-  --top: #fffdf3; --mid: #f1ecd6; --bot: #e2dcc0; --side: #a9a283; --rim: rgba(255,255,255,.95); --glow: rgba(60,52,20,.38);
-  --cut-top: #0a3f30; --cut-bot: #0a3f30; --cut-dark: rgba(0,0,0,.38); --cut-light: rgba(255,255,255,.95);
+  --top: #ead9a7; --mid: #dcc88f; --bot: #cdb676; --side: #8e7a45; --rim: rgba(255,250,225,.85); --glow: rgba(90,70,20,.42);
+  --cut-top: #0a3f30; --cut-bot: #0a3f30; --cut-dark: rgba(60,40,0,.4); --cut-light: rgba(255,248,215,.9);
   color: var(--ink);
 }
-.c-soft::before { background: linear-gradient(180deg, rgba(60,52,20,.16) 0%, rgba(60,52,20,.03) 42%, rgba(255,255,255,.5) 100%); box-shadow: inset 0 3px 6px rgba(60,52,20,.3), inset 0 -1px 0 rgba(255,255,255,.9); }
+.c-soft::before { background: linear-gradient(180deg, rgba(90,70,20,.18) 0%, rgba(90,70,20,.04) 45%, rgba(255,250,225,.3) 100%); box-shadow: inset 0 3px 6px rgba(90,70,20,.32), inset 0 -1px 0 rgba(255,250,225,.7); }
 .c-soft .sub { color: var(--ink); }
 
 /* basıldı: düymə öz qalınlığı qədər enir, yan divar yox olur, kölgə yığılır */
@@ -254,5 +254,5 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 .loading { padding: 24px 0; color: var(--mute); }
 
 /* ana səhifədəki bayquş: yuxarıda mərkəzdə, toxunanda səslənir */
-.owl-sm { display: block; width: 84px; height: 84px; margin: 6px auto 18px; border-radius: 22px; cursor: pointer; box-shadow: 0 1px 0 #03211a, 0 5px 0 #03211a, 0 16px 16px -8px rgba(3,33,26,.5); transition: transform .12s, box-shadow .12s; }
+.owl-sm { display: block; width: 64px; height: 64px; margin: 2px auto 14px; border-radius: 18px; border-radius: 22px; cursor: pointer; box-shadow: 0 1px 0 #03211a, 0 5px 0 #03211a, 0 16px 16px -8px rgba(3,33,26,.5); transition: transform .12s, box-shadow .12s; }
 .owl-sm:active { transform: translateY(4px); box-shadow: 0 1px 0 #03211a, 0 1px 0 #03211a, 0 5px 6px -3px rgba(3,33,26,.5); }
