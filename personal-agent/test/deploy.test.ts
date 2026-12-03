@@ -24,6 +24,14 @@ describe('deploy scripts', () => {
     expect(compose).toMatch(/\.\/data:\/data/);
     expect(compose).toMatch(/restart: unless-stopped/);
   });
+  it('the data directory is writable by the unprivileged container user', () => {
+    expect(fs.readFileSync('deploy/bootstrap.sh', 'utf8')).toMatch(/chown 1000:1000 data/);
+  });
+  it('caddy only receives SITE_ADDRESS, not the app secrets', () => {
+    const caddy = fs.readFileSync('docker-compose.yml', 'utf8').split('  caddy:')[1];
+    expect(caddy).toMatch(/SITE_ADDRESS/);
+    expect(caddy).not.toMatch(/env_file/);
+  });
   it('docker compose config parses (when the plugin is available)', () => {
     const r = spawnSync('docker', ['compose', 'config', '-q'], { encoding: 'utf8', env: { ...process.env, SITE_ADDRESS: 'x.example', SESSION_SECRET: 'x', OWNER_PASSWORD_HASH: 'x' } });
     if (r.error || /unknown shorthand|is not a docker command|not found/.test(r.stderr)) return; // plugin yoxdur

@@ -41,6 +41,7 @@ document.addEventListener('keydown', (e) => {
 document.addEventListener('click', (e) => {
   const el = e.target as HTMLElement;
   if (el.closest('#sheetwrap')) return;
+  if (el.closest('[data-logout]')) { void api('POST', '/logout').then(() => showLogin(app, start)); return; }
   const go = el.closest<HTMLElement>('[data-go]');
   if (go) { location.hash = go.dataset.go!; return; }
   if (!handleLeafClick(el)) return;

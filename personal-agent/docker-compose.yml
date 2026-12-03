@@ -14,7 +14,8 @@ services:
   caddy:
     image: caddy:2
     restart: unless-stopped
-    env_file: .env
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?SITE_ADDRESS .env faylında yoxdur}
     ports:
       - "80:80"
       - "443:443"

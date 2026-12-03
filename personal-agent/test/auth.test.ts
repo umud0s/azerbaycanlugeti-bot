@@ -50,6 +50,14 @@ describe('login', () => {
     for (let i = 0; i < 5; i++) expect((await login(app, 'səhv', '10.0.0.9')).statusCode).toBe(401);
     expect((await login(app, 'düzgün-parol-123', '10.0.0.9')).statusCode).toBe(429);
   });
+  it('rate limit follows the client address from X-Forwarded-For (behind Caddy)', async () => {
+    const app = mk();
+    const attempt = (xff: string, password: string) =>
+      app.inject({ method: 'POST', url: '/api/login', payload: { password }, remoteAddress: '172.18.0.2', headers: { 'x-forwarded-for': xff } });
+    for (let i = 0; i < 5; i++) await attempt('203.0.113.7', 'səhv');
+    expect((await attempt('203.0.113.7', 'düzgün-parol-123')).statusCode).toBe(429);
+    expect((await attempt('198.51.100.9', 'düzgün-parol-123')).statusCode).toBe(204);
+  });
   it('health stays public', async () => {
     expect((await mk().inject({ method: 'GET', url: '/api/health' })).statusCode).toBe(200);
   });

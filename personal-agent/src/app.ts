@@ -10,7 +10,7 @@ import { registerFinance } from './routes/finance.js';
 export type Deps = { config: Config; db: Db };
 
 export function buildApp(deps: Deps): FastifyInstance {
-  const app = Fastify({ logger: false });
+  const app = Fastify({ logger: false, trustProxy: true });
   registerAuth(app, deps.config);
   registerResources(app, deps.db);
   registerFinance(app, deps.db);

@@ -72,6 +72,7 @@ if [ ! -f .env ]; then
   } > .env
 fi
 mkdir -p data
+chown 1000:1000 data
 
 # 7) İşə sal.
 docker compose up -d --build
