@@ -1,0 +1,11 @@
+import { loadConfig } from './config.js';
+import { buildApp } from './app.js';
+import { openDb, migrate } from './db/index.js';
+
+const config = loadConfig(process.env);
+const db = openDb(config.dbPath);
+migrate(db);
+const app = buildApp({ config, db });
+app.listen({ port: config.port, host: '0.0.0.0' }).then(() => {
+  console.log(`Şəxsi Agent ${config.port} portunda işləyir`);
+});
