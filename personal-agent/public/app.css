@@ -45,18 +45,73 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 .hello { padding: 10px 0 4px; }
 .hello .date { margin: 0 0 6px; }
 .hello h1 { margin: 0; font-size: 20px; font-weight: 700; color: var(--mute); }
-.home { display: flex; flex-direction: column; gap: 14px; }
+.home { display: flex; flex-direction: column; gap: 30px; padding: 6px 0 28px; perspective: 1100px; }
+
+/* Üç böyük kart: havada üzən klaviatura düymələri. Yan divar (--side) düymənin qalınlığıdır, gövdə yuxarıdan işıqlanır,
+   üzərindəki yazılar isə düymənin səthinə qazılmış kimi görünür. */
 .card1 {
+  --depth: 14px;
+  --top: #14705a; --mid: #0a3f30; --bot: #07352a; --side: #03211a; --rim: rgba(255,255,255,.34);
+  --glow: rgba(3,33,26,.5);
+  --cut-top: #c9d9d1; --cut-bot: #fbf8ec; --cut-dark: rgba(0,0,0,.55); --cut-light: rgba(255,255,255,.26);
+  position: relative; isolation: isolate; color: var(--cut-bot);
   display: flex; flex-direction: column; justify-content: space-between; gap: 28px;
-  min-height: clamp(190px, 27vh, 250px); padding: 22px 22px 20px; border-radius: 28px; width: 100%;
+  min-height: clamp(190px, 27vh, 250px); padding: 26px 24px 24px; border-radius: 34px; width: 100%;
+  background: linear-gradient(180deg, var(--top) 0%, var(--mid) 46%, var(--bot) 100%);
+  box-shadow:
+    inset 0 2px 1px var(--rim),
+    inset 0 -4px 8px rgba(0,0,0,.22),
+    inset 0 0 0 1px rgba(255,255,255,.07),
+    0 1px 0 var(--side), 0 2px 0 var(--side), 0 3px 0 var(--side), 0 4px 0 var(--side), 0 5px 0 var(--side),
+    0 6px 0 var(--side), 0 7px 0 var(--side), 0 8px 0 var(--side), 0 9px 0 var(--side), 0 10px 0 var(--side),
+    0 11px 0 var(--side), 0 12px 0 var(--side), 0 13px 0 var(--side), 0 14px 0 var(--side),
+    0 30px 26px -10px var(--glow), 0 52px 44px -22px rgba(0,0,0,.28);
+  transform: translateY(0) rotateX(3deg);
+  transform-origin: 50% 100%;
+  transition: transform .16s cubic-bezier(.3,.7,.4,1), box-shadow .16s cubic-bezier(.3,.7,.4,1);
 }
-.card1 h2 { margin: 0; font-size: var(--t1); font-weight: 800; line-height: .98; letter-spacing: -.01em; }
+/* düymənin içindəki yarım batıq üst səthi */
+.card1::before {
+  content: ''; position: absolute; inset: 10px; z-index: -1; border-radius: 26px; pointer-events: none;
+  background: linear-gradient(180deg, rgba(0,0,0,.22) 0%, rgba(0,0,0,.05) 45%, rgba(255,255,255,.04) 100%);
+  box-shadow: inset 0 3px 6px rgba(0,0,0,.28), inset 0 -1px 0 rgba(255,255,255,.14);
+}
+.card1 h2, .card1 .sub, .card1 svg { position: relative; }
+.card1 h2 {
+  margin: 0; font-size: var(--t1); font-weight: 800; line-height: 1; letter-spacing: -.01em;
+  color: transparent; background: linear-gradient(180deg, var(--cut-top) 0%, var(--cut-bot) 70%); -webkit-background-clip: text; background-clip: text;
+  filter: drop-shadow(0 -1px 0 var(--cut-dark)) drop-shadow(0 1.5px 0 var(--cut-light));
+}
 .card1 .row { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
-.card1 .sub { font-size: var(--t4); font-weight: 600; opacity: .8; line-height: 1.25; }
-.card1 svg { flex: none; width: 34px; height: 34px; }
-.c-dark { background: var(--ink); color: var(--bg); }
-.c-accent { background: var(--accent); color: var(--accent-ink); }
-.c-soft { background: var(--soft); color: var(--ink); }
+.card1 .sub {
+  font-size: var(--t4); font-weight: 700; line-height: 1.25; color: var(--cut-bot); opacity: .92;
+  text-shadow: 0 -1px 0 var(--cut-dark), 0 1px 0 var(--cut-light);
+}
+.card1 svg { flex: none; width: 34px; height: 34px; filter: drop-shadow(0 -1px 0 var(--cut-dark)) drop-shadow(0 1.5px 0 var(--cut-light)); }
+
+.c-accent { --top: #5568ff; --mid: #2438ff; --bot: #1a2bd6; --side: #0a1479; --glow: rgba(10,20,121,.5); --cut-top: #d6dbff; }
+.c-soft {
+  --top: #fffdf3; --mid: #f1ecd6; --bot: #e2dcc0; --side: #a9a283; --rim: rgba(255,255,255,.95); --glow: rgba(60,52,20,.38);
+  --cut-top: #0a3f30; --cut-bot: #0a3f30; --cut-dark: rgba(0,0,0,.38); --cut-light: rgba(255,255,255,.95);
+  color: var(--ink);
+}
+.c-soft::before { background: linear-gradient(180deg, rgba(60,52,20,.16) 0%, rgba(60,52,20,.03) 42%, rgba(255,255,255,.5) 100%); box-shadow: inset 0 3px 6px rgba(60,52,20,.3), inset 0 -1px 0 rgba(255,255,255,.9); }
+.c-soft .sub { color: var(--ink); }
+
+/* basıldı: düymə öz qalınlığı qədər enir, yan divar yox olur, kölgə yığılır */
+.card1:active, .card1.pressed {
+  transform: translateY(var(--depth)) rotateX(3deg);
+  box-shadow:
+    inset 0 4px 10px rgba(0,0,0,.4),
+    inset 0 -2px 0 rgba(255,255,255,.06),
+    0 1px 0 var(--side), 0 2px 0 var(--side),
+    0 10px 12px -8px var(--glow);
+}
+.card1.pressed::before, .card1:active::before { box-shadow: inset 0 6px 10px rgba(0,0,0,.4), inset 0 -1px 0 rgba(255,255,255,.1); }
+@media (prefers-reduced-motion: reduce) { .card1 { transition: none; } }
+
+/* giriş ekranındakı bayquş nişanı */
+.login .owl { align-self: center; width: 132px; height: 132px; border-radius: 30px; box-shadow: 0 1px 0 #03211a, 0 8px 0 #03211a, 0 26px 24px -10px rgba(3,33,26,.5); margin-bottom: 14px; }
 
 /* bölmə ekranı */
 .head2 { padding: 6px 0 2px; }
@@ -185,7 +240,8 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 }
 
 /* real tətbiq əlavələri */
-.login { display: flex; flex-direction: column; gap: 14px; padding-top: 18vh; }
+.login { display: flex; flex-direction: column; gap: 14px; padding-top: 9vh; text-align: center; }
+.login .field { text-align: left; }
 .login h1 { margin: 0; font-size: var(--t1); font-weight: 800; line-height: .98; }
 .login p { margin: 0; color: var(--mute); }
 .err { color: var(--alert); font-size: var(--tb); font-weight: 700; min-height: 1.3em; }

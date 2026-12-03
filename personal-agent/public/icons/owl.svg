@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <!-- Bayquş: tətbiq ikonu. PNG-lər bu fayldan çəkilir (192, 512, apple 180). -->
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="38%" r="75%">
+      <stop offset="0" stop-color="#14705a"/>
+      <stop offset=".6" stop-color="#0a3f30"/>
+      <stop offset="1" stop-color="#042419"/>
+    </radialGradient>
+    <linearGradient id="body" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fffdf3"/>
+      <stop offset=".6" stop-color="#f1ecd4"/>
+      <stop offset="1" stop-color="#d3ccac"/>
+    </linearGradient>
+    <radialGradient id="iris" cx="42%" cy="35%" r="70%">
+      <stop offset="0" stop-color="#6f7dff"/>
+      <stop offset=".55" stop-color="#2438ff"/>
+      <stop offset="1" stop-color="#0d1a9e"/>
+    </radialGradient>
+    <clipPath id="discs"><circle cx="180" cy="268" r="92"/><circle cx="332" cy="268" r="92"/></clipPath>
+    <filter id="soft" x="-20%" y="-20%" width="140%" height="150%">
+      <feDropShadow dx="0" dy="10" stdDeviation="10" flood-color="#021510" flood-opacity=".55"/>
+    </filter>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <g transform="translate(256 256) scale(.9) translate(-256 -270)">
+    <g filter="url(#soft)">
+      <!-- qulaq tükləri -->
+      <path d="M96 70 L226 150 L116 222 Z" fill="url(#body)"/>
+      <path d="M416 70 L286 150 L396 222 Z" fill="url(#body)"/>
+      <path d="M120 112 L196 158 L132 200 Z" fill="#0a3f30" opacity=".85"/>
+      <path d="M392 112 L316 158 L380 200 Z" fill="#0a3f30" opacity=".85"/>
+      <!-- bədən -->
+      <path d="M256 112 C372 112 436 190 436 296 C436 404 366 466 256 466 C146 466 76 404 76 296 C76 190 140 112 256 112 Z" fill="url(#body)"/>
+    </g>
+    <!-- qanadlar -->
+    <path d="M96 300 C84 366 118 430 176 452 C150 400 146 350 160 306 Z" fill="#cfc8a6"/>
+    <path d="M416 300 C428 366 394 430 336 452 C362 400 366 350 352 306 Z" fill="#cfc8a6"/>
+    <!-- sinə lələkləri -->
+    <g fill="none" stroke="#0a3f30" stroke-opacity=".34" stroke-width="9" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M214 392 l42 26 l42 -26"/>
+      <path d="M190 428 l66 36 l66 -36" stroke-opacity=".22"/>
+      <path d="M236 352 l20 12 l20 -12"/>
+    </g>
+    <!-- sifət: iki tünd disk -->
+    <circle cx="180" cy="268" r="92" fill="#0a3f30"/>
+    <circle cx="332" cy="268" r="92" fill="#0a3f30"/>
+    <circle cx="180" cy="268" r="92" fill="none" stroke="#052a20" stroke-width="8"/>
+    <circle cx="332" cy="268" r="92" fill="none" stroke="#052a20" stroke-width="8"/>
+    <!-- gözlər -->
+    <circle cx="180" cy="274" r="62" fill="#fbf8ec"/>
+    <circle cx="332" cy="274" r="62" fill="#fbf8ec"/>
+    <circle cx="186" cy="280" r="42" fill="url(#iris)"/>
+    <circle cx="326" cy="280" r="42" fill="url(#iris)"/>
+    <circle cx="188" cy="282" r="19" fill="#02120d"/>
+    <circle cx="324" cy="282" r="19" fill="#02120d"/>
+    <circle cx="170" cy="262" r="9" fill="#fbf8ec"/>
+    <circle cx="314" cy="262" r="9" fill="#fbf8ec"/>
+    <!-- ağır qaşlar: gözün yuxarı-daxili hissəsini kəsir, diskin daxilində qalır -->
+    <g clip-path="url(#discs)">
+      <path d="M70 176 L268 262 L268 160 L70 120 Z" fill="#0a3f30"/>
+      <path d="M442 176 L244 262 L244 160 L442 120 Z" fill="#0a3f30"/>
+      <path d="M70 188 L268 274" stroke="#052a20" stroke-width="16"/>
+      <path d="M442 188 L244 274" stroke="#052a20" stroke-width="16"/>
+      <path d="M70 168 L268 254" stroke="#1f8c70" stroke-width="5" stroke-opacity=".8"/>
+      <path d="M442 168 L244 254" stroke="#1f8c70" stroke-width="5" stroke-opacity=".8"/>
+    </g>
+    <!-- dimdik dimdik -->
+    <path d="M222 312 Q256 300 290 312 L256 412 Z" fill="#0a3f30"/>
+    <path d="M240 322 Q256 316 272 322 L256 372 Z" fill="#1f8c70" opacity=".7"/>
+  </g>
+</svg>

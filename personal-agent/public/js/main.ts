@@ -45,6 +45,14 @@ document.addEventListener('click', (e) => {
   if (el.closest('#sheetwrap')) return;
   if (el.closest('[data-logout]')) { void api('POST', '/logout').then(() => showLogin(app, start)); return; }
   const go = el.closest<HTMLElement>('[data-go]');
+  if (go?.classList.contains('card1')) {
+    // Böyük kart düymə kimi basılır, sonra açılır.
+    if (go.classList.contains('pressed')) return;
+    go.classList.add('pressed');
+    const to = go.dataset.go!;
+    setTimeout(() => { location.hash = to; }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 220);
+    return;
+  }
   if (go) { location.hash = go.dataset.go!; return; }
   if (handleSettingsClick(el, () => void render())) return;
   if (!handleLeafClick(el)) return;

@@ -1,4 +1,4 @@
-# Şəxsi Agent
+# Bayquş
 
 Telefonda işləyən şəxsi dəstək tətbiqi: İş, Maliyyə, Şəxsi. Tək istifadəçi üçündür.
 Dizayn və qərarlar: `../docs/superpowers/specs/2026-12-02-personal-agent-design.md`.

@@ -17,7 +17,7 @@ export function newPairCode(db: Db): string {
 const lower = (s: string): string => s.toLocaleLowerCase('az');
 
 const HELP = [
-  'Mən sizin şəxsi köməkçinizəm. Bacardıqlarım:',
+  'Mən Bayquşam, sizin şəxsi köməkçiniz. Bacardıqlarım:',
   '• «35 taksi» yazın: 35 ₼ xərc kimi qeyd olunur.',
   '• /hesabat: bugünkü hesabatı göndərir.',
   '• Vaxtı çatan iş, görüş və ödənişləri özüm xatırladıram. Səhər hesabatı hər gün 08:30-da gəlir.',

@@ -48,9 +48,34 @@ describe('app shell', () => {
   it('colors are emerald and ivory', async () => {
     const { page } = await newPhone(browser);
     await login(page, srv.url);
-    const c = await page.evaluate(() => ({ bg: getComputedStyle(document.body).backgroundColor, card: getComputedStyle(document.querySelector('.card1')!).backgroundColor }));
+    const c = await page.evaluate(() => ({ bg: getComputedStyle(document.body).backgroundColor, card: getComputedStyle(document.querySelector('.card1')!).backgroundImage }));
     expect(c.bg).toBe('rgb(251, 248, 236)');
-    expect(c.card).toBe('rgb(10, 63, 48)');
+    expect(c.card).toContain('rgb(10, 63, 48)'); // düymənin gövdə rəngi (gradientin ortası)
+    await page.close();
+  });
+  it('big card is a pressed key before it opens', async () => {
+    const { page } = await newPhone(browser);
+    await login(page, srv.url);
+    const before = await page.evaluate(() => getComputedStyle(document.querySelector('.card1')!).transform);
+    await page.click('.card1');
+    expect(await page.evaluate(() => document.querySelector('.card1')?.classList.contains('pressed'))).toBe(true);
+    await page.waitForSelector('.card2');
+    expect(before).not.toBe('none'); // havada duran düymə (üçölçülü meyil)
+    await page.close();
+  });
+  it('login shows the owl above the title, centered', async () => {
+    const { page } = await newPhone(browser);
+    await page.goto(srv.url);
+    await page.waitForSelector('.owl');
+    const r = await page.evaluate(() => {
+      const o = document.querySelector('.owl')!.getBoundingClientRect();
+      const h = document.querySelector('.login h1')!.getBoundingClientRect();
+      return { centered: Math.abs(o.left + o.width / 2 - innerWidth / 2), above: o.bottom <= h.top, title: document.title, h1: document.querySelector('.login h1')!.textContent };
+    });
+    expect(r.centered).toBeLessThan(2);
+    expect(r.above).toBe(true);
+    expect(r.title).toBe('Bayquş');
+    expect(r.h1).toBe('Bayquş');
     await page.close();
   });
   it('session persists across reload', async () => {
