@@ -5,6 +5,42 @@ import fs from 'node:fs';
 const sh = (args: string[], env: Record<string, string> = {}) =>
   spawnSync('bash', args, { encoding: 'utf8', env: { PATH: process.env.PATH ?? '', ...env } });
 
+import os from 'node:os';
+import path from 'node:path';
+
+describe('apply-site.sh', () => {
+  function run(site: string, env = 'FOO=1\nSITE_ADDRESS=1-2-3-4.sslip.io\nBAR=2\n') {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'site-'));
+    fs.writeFileSync(path.join(dir, '.env'), env);
+    fs.writeFileSync(path.join(dir, 'site-address'), site);
+    const r = sh(['deploy/apply-site.sh', path.join(dir, '.env'), path.join(dir, 'site-address')]);
+    return { code: r.status, env: fs.readFileSync(path.join(dir, '.env'), 'utf8'), err: r.stderr };
+  }
+  it('has valid bash syntax', () => { expect(sh(['-n', 'deploy/apply-site.sh']).status).toBe(0); });
+  it('only comments → nothing changes', () => {
+    const r = run('# yalnız şərh\n');
+    expect(r.code).toBe(1);
+    expect(r.env).toContain('SITE_ADDRESS=1-2-3-4.sslip.io');
+  });
+  it('writes one or several domains, keeps the other variables, is idempotent', () => {
+    const r = run('# şərh\nbayqush.example.com\n1-2-3-4.sslip.io\n');
+    expect(r.code).toBe(0);
+    expect(r.env).toContain('FOO=1');
+    expect(r.env).toContain('BAR=2');
+    expect(r.env).toContain('SITE_ADDRESS="bayqush.example.com, 1-2-3-4.sslip.io"');
+    expect(r.env.match(/SITE_ADDRESS=/g)).toHaveLength(1);
+    const again = run('bayqush.example.com, 1-2-3-4.sslip.io', r.env);
+    expect(again.code).toBe(1);
+  });
+  it('rejects anything that is not a plain host name (no injection into .env or the Caddyfile)', () => {
+    for (const bad of ['evil.com {\nrespond hi\n}', 'a b$(id).com', 'http://x.com', 'x.com/path', '-x.com']) {
+      const r = run(bad);
+      expect(r.code, bad).toBe(2);
+      expect(r.env).not.toContain('evil');
+    }
+  });
+});
+
 describe('deploy scripts', () => {
   it.each(['deploy/bootstrap.sh', 'deploy/update.sh'])('%s has valid bash syntax', (f) => {
     expect(sh(['-n', f]).status).toBe(0);
