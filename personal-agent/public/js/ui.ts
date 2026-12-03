@@ -1,0 +1,127 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { parseAmount } from '../../src/money/amount.js';
+import { bakuLocalToIso, isoToBakuLocal, qToInput } from './time.js';
+import { errorText } from './api.js';
+import type { Field, Opt, Values } from './types.js';
+
+export const esc = (s: unknown): string =>
+  String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+
+export const ICON_ARROW = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
+export const ICON_BACK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>';
+export const ICON_PLUS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
+
+export function toast(msg: string): void {
+  const t = document.createElement('div');
+  t.className = 'toast';
+  t.setAttribute('role', 'status');
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 2200);
+}
+
+function optionsOf(f: Field, d: any): Opt[] {
+  return typeof f.options === 'function' ? f.options(d) : (f.options ?? []);
+}
+
+/** Forma sahələrinin xam mətnini API dəyərlərinə çevirir. Səhv olsa Error atır (mesaj istifadəçiyə göstərilir). */
+export function convertValues(fields: Field[], raw: Record<string, string>, mode: 'create' | 'update'): Values {
+  const out: Values = {};
+  for (const f of fields) {
+    const v = (raw[f.key] ?? '').trim();
+    let val: unknown = null;
+    if (v === '') {
+      if (f.required) throw new Error(`«${f.label}» boş ola bilməz.`);
+    } else if (f.kind === 'money') {
+      try { val = parseAmount(v); } catch { throw new Error(`«${f.label}» düzgün məbləğ deyil.`); }
+    } else if (f.kind === 'int' || f.kind === 'ref') {
+      const n = Number(v);
+      if (!Number.isInteger(n)) throw new Error(`«${f.label}» düzgün deyil.`);
+      val = n;
+    } else if (f.kind === 'datetime') {
+      try { val = bakuLocalToIso(v); } catch { throw new Error(`«${f.label}» düzgün deyil.`); }
+    } else {
+      val = v;
+    }
+    if (val === null && mode === 'create') continue;
+    out[f.key] = val;
+  }
+  return out;
+}
+
+export function itemToInputs(fields: Field[], item: any): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const f of fields) {
+    const v = item?.[f.key];
+    if (v === null || v === undefined) { out[f.key] = ''; continue; }
+    out[f.key] = f.kind === 'datetime' ? isoToBakuLocal(v) : f.kind === 'money' ? qToInput(v) : String(v);
+  }
+  return out;
+}
+
+export type SheetOpts = {
+  title: string;
+  fields: Field[];
+  values: Record<string, string>;
+  d: any;
+  submitLabel?: string;
+  onSubmit: (raw: Record<string, string>) => Promise<void>;
+  onDelete?: () => Promise<void>;
+  extra?: { label: string; run: () => void }[];
+};
+
+export function openSheet(o: SheetOpts): void {
+  closeSheet();
+  const w = document.createElement('div');
+  w.id = 'sheetwrap';
+  let html = `<div class="scrim" data-sheet-scrim="1"><div class="sheet" role="dialog" aria-label="${esc(o.title)}"><h2>${esc(o.title)}</h2>`;
+  o.fields.forEach((f, i) => {
+    const id = `f_${i}`;
+    const val = o.values[f.key] ?? '';
+    html += `<div class="field"><label for="${id}">${esc(f.label)}${f.required ? ' *' : ''}</label>`;
+    if (f.kind === 'select' || f.kind === 'ref') {
+      const opts = optionsOf(f, o.d);
+      html += `<select id="${id}" data-key="${esc(f.key)}">${opts.map(([v, l]) => `<option value="${esc(v)}"${v === val ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
+    } else {
+      const type = f.kind === 'datetime' ? 'datetime-local' : f.kind === 'date' ? 'date' : 'text';
+      const mode = f.kind === 'money' ? ' inputmode="decimal"' : f.kind === 'int' ? ' inputmode="numeric"' : '';
+      html += `<input id="${id}" data-key="${esc(f.key)}" type="${type}"${mode} autocomplete="off" placeholder="${esc(f.placeholder ?? '')}" value="${esc(val)}">`;
+    }
+    html += '</div>';
+  });
+  html += '<div class="err" id="sheet-err" role="alert"></div>';
+  html += `<div class="btns"><button class="btn alt" data-sheet-close="1">Ləğv et</button><button class="btn main" data-sheet-save="1">${esc(o.submitLabel ?? 'Yadda saxla')}</button></div>`;
+  if (o.extra?.length) html += `<div class="row-actions">${o.extra.map((x, i) => `<button class="btn alt small" data-sheet-extra="${i}">${esc(x.label)}</button>`).join('')}</div>`;
+  if (o.onDelete) html += '<button class="btn danger" data-sheet-delete="1">Sil</button>';
+  html += '</div></div>';
+  w.innerHTML = html;
+  document.body.appendChild(w);
+
+  const err = (m: string) => { const e = document.getElementById('sheet-err'); if (e) e.textContent = m; };
+  const read = () => {
+    const raw: Record<string, string> = {};
+    w.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[data-key]').forEach((el) => { raw[el.dataset.key!] = el.value; });
+    return raw;
+  };
+  let armed = false;
+  w.addEventListener('click', async (e) => {
+    const t = e.target as HTMLElement;
+    if (t.dataset.sheetScrim || t.closest('[data-sheet-close]')) { closeSheet(); return; }
+    const ex = t.closest<HTMLElement>('[data-sheet-extra]');
+    if (ex) { o.extra![Number(ex.dataset.sheetExtra)].run(); return; }
+    if (t.closest('[data-sheet-save]')) {
+      try { await o.onSubmit(read()); closeSheet(); } catch (x) { err(errorText(x)); }
+      return;
+    }
+    const del = t.closest<HTMLElement>('[data-sheet-delete]');
+    if (del && o.onDelete) {
+      if (!armed) { armed = true; del.textContent = 'Əminsən? Silmək üçün yenidən toxun'; return; }
+      try { await o.onDelete(); closeSheet(); } catch (x) { err(errorText(x)); }
+    }
+  });
+  w.querySelector<HTMLElement>('input,select')?.focus();
+}
+
+export function closeSheet(): void {
+  document.getElementById('sheetwrap')?.remove();
+}

@@ -1,0 +1,46 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+export type Opt = [string, string];
+export type Field = {
+  key: string;
+  label: string;
+  kind: 'text' | 'select' | 'money' | 'int' | 'datetime' | 'date' | 'ref';
+  required?: boolean;
+  options?: Opt[] | ((d: any) => Opt[]);
+  placeholder?: string;
+};
+export type Tile = { k: string; v: string; alert?: boolean };
+export type Pill = [string, '' | 'done' | 'wait' | 'late'];
+export type RowView = {
+  item: any; title: string; meta: string; amount?: string; late?: boolean; pill?: Pill; bar?: { pct: number; over?: boolean };
+};
+export type Chip = { id: string; label: string };
+export type Values = Record<string, unknown>;
+export type FormDef = {
+  title: (item?: any) => string;
+  fields: Field[];
+  initial?: (item: any | undefined, d: any) => Record<string, string>;
+  submit: (values: Values, item: any | undefined, d: any) => Promise<void>;
+  remove?: (item: any) => Promise<void>;
+};
+export type ActionDef = {
+  label: string;
+  fields: Field[];
+  initial?: (item: any | undefined, d: any) => Record<string, string>;
+  run: (values: Values, item: any | undefined, d: any) => Promise<void>;
+};
+export type Spec = {
+  id: string;
+  parent: string;
+  title: string;
+  addLabel?: string;
+  load: (chip: string) => Promise<any>;
+  homeText: (d: any) => string;
+  tiles: (d: any) => Tile[];
+  chips?: Chip[];
+  reloadOnChip?: boolean;
+  defaultChip?: string;
+  rows: (d: any, chip: string) => RowView[];
+  form?: FormDef;
+  actions?: (item: any, d: any) => ActionDef[];
+  topActions?: ActionDef[];
+};

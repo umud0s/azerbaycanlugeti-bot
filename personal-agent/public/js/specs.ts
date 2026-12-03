@@ -1,0 +1,17 @@
+import { workSpecs } from './specs-work.js';
+import { financeSpecs } from './specs-finance.js';
+import type { Spec } from './types.js';
+
+export const SPECS: Spec[] = [...workSpecs, ...financeSpecs];
+export const specById = (id: string): Spec | undefined => SPECS.find((s) => s.id === id);
+
+export type Section = { id: string; title: string; cls: string; lead: string; kids: string[] };
+export const SECTIONS: Section[] = [
+  { id: 'is', title: 'İş', cls: 'c-dark', lead: 'Tapşırıqlar, görüşlər və layihələr bir yerdə.', kids: ['tapshiriqlar', 'gorushler', 'layiheler'] },
+  {
+    id: 'maliyye', title: 'Maliyyə', cls: 'c-accent', lead: 'Gəlir, xərc, borc, hesab və öhdəliklərin tam uçotu.',
+    kids: ['hesablar', 'gelirler', 'xercler', 'borclar', 'kommunal', 'daimi', 'budce', 'yigim', 'hesabatlar'],
+  },
+  { id: 'sexsi', title: 'Şəxsi', cls: 'c-soft', lead: 'Sağlamlıq, filmlər, ev və səyahət.', kids: ['saglamliq', 'filmler', 'ev', 'seyahet'] },
+];
+export const sectionById = (id: string): Section | undefined => SECTIONS.find((s) => s.id === id);

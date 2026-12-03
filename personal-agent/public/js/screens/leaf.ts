@@ -1,0 +1,82 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { sectionById, specById } from '../specs.js';
+import { convertValues, esc, ICON_BACK, ICON_PLUS, itemToInputs, openSheet, toast, closeSheet } from '../ui.js';
+import { errorText } from '../api.js';
+import type { ActionDef, RowView, Spec } from '../types.js';
+
+type State = { spec: Spec; d: any; chip: string; rows: RowView[] };
+let state: State | null = null;
+let rerender: () => void = () => {};
+
+function rowHtml(r: RowView, i: number): string {
+  const right = [
+    r.amount ? `<span class="amt num${r.late ? ' late' : ''}">${esc(r.amount)}</span>` : '',
+    r.pill ? `<span class="pill ${r.pill[1]}">${esc(r.pill[0])}</span>` : '',
+  ].join('');
+  const bar = r.bar ? `<div class="bar${r.bar.over ? ' over' : ''}"><i style="width:${Math.min(100, Math.max(0, r.bar.pct))}%"></i></div>` : '';
+  const attrs = r.item ? ` data-row="${i}" role="button" tabindex="0"` : '';
+  return `<div class="item"${attrs}><div class="l"><div class="t">${esc(r.title)}</div><div class="m num">${esc(r.meta)}</div>${bar}</div><div class="r">${right}</div></div>`;
+}
+
+export async function leafView(id: string, onChange: () => void): Promise<string> {
+  const spec = specById(id)!;
+  rerender = onChange;
+  const chip = state && state.spec.id === id ? state.chip : (spec.defaultChip ?? spec.chips?.[0]?.id ?? '');
+  const d = await spec.load(chip);
+  const rows = spec.rows(d, chip);
+  state = { spec, d, chip, rows };
+  const par = sectionById(spec.parent)!;
+  let h = `<div class="screen"><div class="top"><button class="back" data-go="${par.id}">${ICON_BACK}${esc(par.title)}</button></div>`;
+  h += `<div class="head3"><h1>${esc(spec.title)}</h1></div>`;
+  const tiles = spec.tiles(d);
+  if (tiles.length) h += `<div class="tiles" style="margin-top:12px">${tiles.map((t) => `<div class="tile${t.alert ? ' alert' : ''}"><div class="k">${esc(t.k)}</div><div class="v num">${esc(t.v)}</div></div>`).join('')}</div>`;
+  if (spec.topActions?.length) h += `<div class="top-actions">${spec.topActions.map((a, i) => `<button class="btn alt small" data-top="${i}">${esc(a.label)}</button>`).join('')}</div>`;
+  if (spec.chips) {
+    h += `<div class="chips" style="margin-top:14px" role="group" aria-label="Süzgəc">${spec.chips.map((c) => `<button class="chip" data-chip="${esc(c.id)}" aria-pressed="${c.id === chip}">${esc(c.label)}</button>`).join('')}</div>`;
+  }
+  h += '<div class="rows" style="margin-top:12px">';
+  h += rows.length ? rows.map(rowHtml).join('') : '<div class="empty">Burada hələ heç nə yoxdur. İlk qeydi əlavə et.</div>';
+  h += '</div>';
+  if (spec.form) h += `<div class="spacer"></div><button class="fab" data-add="1">${ICON_PLUS}${esc(spec.addLabel ?? 'Əlavə et')}</button>`;
+  return h + '</div>';
+}
+
+async function done(msg: string): Promise<void> {
+  toast(msg);
+  rerender();
+}
+
+function openAction(a: ActionDef, item: any | undefined): void {
+  if (!state) return;
+  const { d } = state;
+  openSheet({
+    title: a.label, fields: a.fields, d, submitLabel: a.label,
+    values: a.initial ? a.initial(item, d) : {},
+    onSubmit: async (raw) => { await a.run(convertValues(a.fields, raw, 'create'), item, d); await done('Hazırdır'); },
+  });
+}
+
+function openForm(item?: any): void {
+  if (!state?.spec.form) return;
+  const { spec, d } = state;
+  const f = spec.form!;
+  openSheet({
+    title: f.title(item), fields: f.fields, d,
+    values: { ...itemToInputs(f.fields, item), ...(f.initial ? f.initial(item, d) : {}) },
+    onSubmit: async (raw) => { await f.submit(convertValues(f.fields, raw, item ? 'update' : 'create'), item, d); await done('Yadda saxlanıldı'); },
+    onDelete: item && f.remove ? async () => { await f.remove!(item); await done('Silindi'); } : undefined,
+    extra: item && spec.actions ? spec.actions(item, d).map((a) => ({ label: a.label, run: () => { closeSheet(); openAction(a, item); } })) : undefined,
+  });
+}
+
+export function handleLeafClick(el: HTMLElement): boolean {
+  if (!state) return false;
+  const row = el.closest<HTMLElement>('[data-row]');
+  if (row) { const r = state.rows[Number(row.dataset.row)]; if (r?.item) openForm(r.item); return true; }
+  if (el.closest('[data-add]')) { openForm(); return true; }
+  const top = el.closest<HTMLElement>('[data-top]');
+  if (top) { const a = state.spec.topActions![Number(top.dataset.top)]; if (a.fields.length) openAction(a, undefined); else void a.run({}, undefined, state.d).then(() => done('Hazırdır')).catch((e) => toast(errorText(e))); return true; }
+  const chip = el.closest<HTMLElement>('[data-chip]');
+  if (chip) { state.chip = chip.dataset.chip!; rerender(); return true; }
+  return false;
+}

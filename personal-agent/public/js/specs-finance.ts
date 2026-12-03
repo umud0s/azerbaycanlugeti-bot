@@ -1,0 +1,242 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { api } from './api.js';
+import { formatAmount } from '../../src/money/amount.js';
+import { bakuDay } from '../../src/money/dates.js';
+import { fmtDateTime, fmtDay, bakuToday, bakuNowLocal, isoToBakuLocal as bakuLocal, qToInput } from './time.js';
+import { crudForm, pillFor, sum, withBlank } from './specs-common.js';
+import type { ActionDef, Field, Opt, Spec } from './types.js';
+
+const month = () => bakuToday().slice(0, 7);
+const KIND: Record<string, string> = { cash: 'Nağd', card: 'Kart', savings: 'Əmanət', credit: 'Kredit kartı' };
+const accOpts = (d: any): Opt[] => d.accounts.map((a: any) => [String(a.id), a.name] as Opt);
+const catOpts = (kind: 'income' | 'expense') => (d: any): Opt[] => withBlank(d.categories.filter((c: any) => c.kind === kind).map((c: any) => [String(c.id), c.name] as Opt));
+const accName = (d: any, id: number) => d.accounts.find((a: any) => a.id === id)?.name ?? '';
+const loadBase = async () => {
+  const [accounts, categories] = await Promise.all([api<any[]>('GET', '/accounts'), api<any[]>('GET', '/categories')]);
+  return { accounts, categories };
+};
+const firstAccount = (d: any) => String(d.accounts[0]?.id ?? '');
+
+const accountField = (): Field => ({ key: 'account_id', label: 'Hesab', kind: 'ref', required: true, options: accOpts });
+
+function txSpec(kind: 'income' | 'expense'): Spec {
+  const income = kind === 'income';
+  const fields: Field[] = [
+    { key: 'note', label: income ? 'Mənbə' : 'Nəyə', kind: 'text', required: true },
+    { key: 'amount_q', label: 'Məbləğ, ₼', kind: 'money', required: true },
+    { key: 'category_id', label: 'Kateqoriya', kind: 'ref', options: catOpts(kind) },
+    accountField(),
+    { key: 'at', label: 'Tarix və saat', kind: 'datetime', required: true },
+  ];
+  const sign = income ? '+' : '−';
+  return {
+    id: income ? 'gelirler' : 'xercler', parent: 'maliyye', title: income ? 'Gəlirlər' : 'Xərclər', addLabel: income ? 'Yeni gəlir' : 'Yeni xərc',
+    load: async () => ({ ...(await loadBase()), txs: await api<any[]>('GET', `/transactions?kind=${kind}`) }),
+    homeText: (d) => `Bu ay ${formatAmount(sum(d.txs.filter((t: any) => t.status === 'done' && bakuDay(t.at).slice(0, 7) === month()).map((t: any) => t.amount_q)))}`,
+    tiles: (d) => {
+      const done = d.txs.filter((t: any) => t.status === 'done');
+      const m = sum(done.filter((t: any) => bakuDay(t.at).slice(0, 7) === month()).map((t: any) => t.amount_q));
+      if (income) return [{ k: 'Bu ay', v: formatAmount(m) }, { k: 'Gözlənilən', v: formatAmount(sum(d.txs.filter((t: any) => t.status === 'expected').map((t: any) => t.amount_q))) }];
+      const day = Number(bakuToday().slice(8));
+      return [
+        { k: 'Bu ay', v: formatAmount(m) },
+        { k: 'Bu gün', v: formatAmount(sum(done.filter((t: any) => bakuDay(t.at) === bakuToday()).map((t: any) => t.amount_q))) },
+        { k: 'Gündəlik orta', v: formatAmount(Math.round(m / day)) },
+      ];
+    },
+    chips: undefined,
+    rows: (d, chip) => d.txs.filter((t: any) => !chip || String(t.category_id) === chip || (chip === 'expected' && t.status === 'expected')).map((t: any) => ({
+      item: t, title: t.note || t.category_name || (income ? 'Gəlir' : 'Xərc'),
+      meta: [fmtDateTime(t.at), t.category_name, accName(d, t.account_id)].filter(Boolean).join(' · '),
+      amount: `${sign}${formatAmount(t.amount_q)}`,
+      pill: t.status === 'expected' ? (['Gözlənilir', 'wait'] as const) : undefined,
+    })),
+    form: {
+      title: (item) => (item ? (income ? 'Gəliri düzəlt' : 'Xərci düzəlt') : income ? 'Yeni gəlir' : 'Yeni xərc'),
+      fields,
+      initial: (item, d): Record<string, string> => item ? { note: item.note ?? '', amount_q: qToInput(item.amount_q), category_id: String(item.category_id ?? ''), account_id: String(item.account_id), at: bakuLocal(item.at) } : { account_id: firstAccount(d), at: bakuNowLocal() },
+      submit: async (values, item) => {
+        if (item) await api('PATCH', `/transactions/${item.id}`, values);
+        else await api('POST', '/transactions', { ...values, kind });
+      },
+      remove: async (item) => { await api('DELETE', `/transactions/${item.id}`); },
+    },
+  };
+}
+
+const transferAction: ActionDef = {
+  label: 'Köçürmə',
+  fields: [
+    { key: 'from', label: 'Haradan', kind: 'ref', required: true, options: accOpts },
+    { key: 'to', label: 'Hara', kind: 'ref', required: true, options: accOpts },
+    { key: 'amount_q', label: 'Məbləğ, ₼', kind: 'money', required: true },
+    { key: 'at', label: 'Tarix və saat', kind: 'datetime', required: true },
+  ],
+  initial: (_i, d) => ({ from: String(d.accounts[0]?.id ?? ''), to: String(d.accounts[1]?.id ?? d.accounts[0]?.id ?? ''), at: bakuNowLocal() }),
+  run: async (v) => { await api('POST', '/transfers', v); },
+};
+
+export const financeSpecs: Spec[] = [
+  {
+    id: 'hesablar', parent: 'maliyye', title: 'Hesablar və qalıqlar', addLabel: 'Yeni hesab',
+    load: () => loadBase(),
+    homeText: (d) => `${formatAmount(sum(d.accounts.map((a: any) => a.balance_q)))} cəmi`,
+    tiles: (d) => [
+      { k: 'Cəmi qalıq', v: formatAmount(sum(d.accounts.map((a: any) => a.balance_q))) },
+      { k: 'Nağd', v: formatAmount(sum(d.accounts.filter((a: any) => a.kind === 'cash').map((a: any) => a.balance_q))) },
+      { k: 'Kartlarda', v: formatAmount(sum(d.accounts.filter((a: any) => a.kind === 'card').map((a: any) => a.balance_q))) },
+    ],
+    rows: (d) => d.accounts.map((a: any) => ({ item: a, title: a.name, meta: KIND[a.kind] ?? a.kind, amount: formatAmount(a.balance_q), late: a.balance_q < 0 })),
+    form: crudForm('/accounts', [
+      { key: 'name', label: 'Hesab adı', kind: 'text', required: true },
+      { key: 'kind', label: 'Növ', kind: 'select', options: Object.entries(KIND) as Opt[] },
+      { key: 'opening_balance_q', label: 'Başlanğıc qalıq, ₼', kind: 'money' },
+    ], 'Yeni hesab', 'Hesabı düzəlt'),
+    topActions: [transferAction],
+  },
+  txSpec('income'),
+  txSpec('expense'),
+  {
+    id: 'borclar', parent: 'maliyye', title: 'Borclar', addLabel: 'Yeni borc',
+    load: async () => ({ ...(await loadBase()), debts: await api<any[]>('GET', '/debts') }),
+    homeText: (d) => `Mən ${formatAmount(sum(d.debts.filter((x: any) => x.direction === 'i_owe').map((x: any) => x.remaining_q)))} borcluyam`,
+    tiles: (d) => [
+      { k: 'Mənim borcum', v: formatAmount(sum(d.debts.filter((x: any) => x.direction === 'i_owe').map((x: any) => x.remaining_q))), alert: d.debts.some((x: any) => x.direction === 'i_owe' && x.remaining_q > 0) },
+      { k: 'Mənə borclular', v: formatAmount(sum(d.debts.filter((x: any) => x.direction === 'owed_to_me').map((x: any) => x.remaining_q))) },
+    ],
+    chips: [{ id: '', label: 'Hamısı' }, { id: 'i_owe', label: 'Borcum' }, { id: 'owed_to_me', label: 'Mənə borclular' }],
+    rows: (d, chip) => d.debts.filter((x: any) => !chip || x.direction === chip).map((x: any) => ({
+      item: x, title: x.person,
+      meta: [x.direction === 'i_owe' ? 'Mən borcluyam' : 'Mənə borcludur', x.due_date && `Son tarix: ${fmtDay(x.due_date)}`, x.plan_note].filter(Boolean).join(' · '),
+      amount: formatAmount(x.remaining_q), late: x.direction === 'i_owe' && x.remaining_q > 0 && !!x.due_date && x.due_date < bakuToday(),
+      pill: x.remaining_q === 0 ? (['Bağlanıb', 'done'] as const) : undefined,
+    })),
+    form: crudForm('/debts', [
+      { key: 'person', label: 'Kim', kind: 'text', required: true },
+      { key: 'direction', label: 'İstiqamət', kind: 'select', options: [['i_owe', 'Mən borcluyam'], ['owed_to_me', 'Mənə borcludur']] },
+      { key: 'principal_q', label: 'Məbləğ, ₼', kind: 'money', required: true },
+      { key: 'due_date', label: 'Son tarix', kind: 'date' },
+      { key: 'plan_note', label: 'Ödəniş planı', kind: 'text' },
+    ], 'Yeni borc', 'Borcu düzəlt'),
+    actions: (item) => item.remaining_q > 0 ? [{
+      label: 'Ödəniş yaz',
+      fields: [
+        { key: 'amount_q', label: 'Məbləğ, ₼', kind: 'money', required: true },
+        accountField(),
+        { key: 'at', label: 'Tarix və saat', kind: 'datetime', required: true },
+      ],
+      initial: (_i, d) => ({ account_id: firstAccount(d), at: bakuNowLocal(), amount_q: qToInput(item.remaining_q) }),
+      run: async (v) => { await api('POST', `/debts/${item.id}/payments`, v); },
+    }] : [],
+  },
+  {
+    id: 'kommunal', parent: 'maliyye', title: 'Kommunal ödənişlər', addLabel: 'Yeni ödəniş',
+    load: async () => ({ ...(await loadBase()), bills: await api<any[]>('GET', '/bills') }),
+    homeText: (d) => `${d.bills.filter((b: any) => b.status !== 'paid').length} ödəniş gözləyir`,
+    tiles: (d) => [
+      { k: 'Cəmi', v: formatAmount(sum(d.bills.map((b: any) => b.amount_q))) },
+      { k: 'Gözləyən', v: formatAmount(sum(d.bills.filter((b: any) => b.status !== 'paid').map((b: any) => b.amount_q))) },
+      { k: 'Ödənilib', v: formatAmount(sum(d.bills.filter((b: any) => b.status === 'paid').map((b: any) => b.amount_q))) },
+    ],
+    rows: (d) => d.bills.map((b: any) => {
+      const late = b.status !== 'paid' && (b.status === 'late' || (b.due_date && b.due_date < bakuToday()));
+      return {
+        item: b, title: b.service,
+        meta: [b.due_date && `Son tarix: ${fmtDay(b.due_date)}`, b.meter_reading && `Sayğac: ${b.meter_reading}`].filter(Boolean).join(' · '),
+        amount: formatAmount(b.amount_q),
+        pill: late ? (['Gecikib', 'late'] as const) : pillFor({ waiting: ['Gözləyir', 'wait'], paid: ['Ödənilib', 'done'] }, b.status),
+      };
+    }),
+    form: crudForm('/bills', [
+      { key: 'service', label: 'Xidmət', kind: 'select', required: true, options: ['İşıq', 'Qaz', 'Su', 'İnternet', 'Mobil', 'Mənzil xidməti'].map((x) => [x, x] as Opt) },
+      { key: 'amount_q', label: 'Məbləğ, ₼', kind: 'money', required: true },
+      { key: 'due_date', label: 'Son tarix', kind: 'date' },
+      { key: 'meter_reading', label: 'Sayğac göstəricisi', kind: 'text' },
+    ], 'Yeni ödəniş', 'Ödənişi düzəlt'),
+    actions: (item) => item.status === 'paid' ? [] : [{
+      label: 'Ödə',
+      fields: [accountField(), { key: 'at', label: 'Tarix və saat', kind: 'datetime', required: true }],
+      initial: (_i, d) => ({ account_id: firstAccount(d), at: bakuNowLocal() }),
+      run: async (v) => { await api('POST', `/bills/${item.id}/pay`, v); },
+    }],
+  },
+  {
+    id: 'daimi', parent: 'maliyye', title: 'Daimi ödənişlər', addLabel: 'Yeni daimi ödəniş',
+    load: async () => ({ ...(await loadBase()), recurring: await api<any[]>('GET', '/recurring') }),
+    homeText: (d) => `Ayda ${formatAmount(sum(d.recurring.map((r: any) => r.amount_q)))}`,
+    tiles: (d) => [
+      { k: 'Aylıq cəmi', v: formatAmount(sum(d.recurring.map((r: any) => r.amount_q))) },
+      { k: 'İllik cəmi', v: formatAmount(sum(d.recurring.map((r: any) => r.amount_q)) * 12) },
+    ],
+    rows: (d) => d.recurring.map((r: any) => ({
+      item: r, title: r.name, meta: [`Hər ayın ${r.day_of_month}-i`, accName(d, r.account_id), r.ends_on && `Bitir: ${fmtDay(r.ends_on)}`].filter(Boolean).join(' · '),
+      amount: formatAmount(r.amount_q),
+    })),
+    form: crudForm('/recurring', [
+      { key: 'name', label: 'Ad', kind: 'text', required: true },
+      { key: 'amount_q', label: 'Məbləğ, ₼', kind: 'money', required: true },
+      { key: 'day_of_month', label: 'Hər ayın neçəsi (1–31)', kind: 'int', required: true },
+      { ...accountField(), required: true },
+      { key: 'category_id', label: 'Kateqoriya', kind: 'ref', options: catOpts('expense') },
+      { key: 'ends_on', label: 'Bitmə tarixi', kind: 'date' },
+    ], 'Yeni daimi ödəniş', 'Daimi ödənişi düzəlt'),
+    topActions: [{
+      label: 'Bu ayı yarat', fields: [], run: async () => { await api('POST', '/recurring/run'); },
+    }],
+  },
+  {
+    id: 'budce', parent: 'maliyye', title: 'Büdcə', addLabel: 'Limit təyin et',
+    load: async () => ({ ...(await loadBase()), budgets: await api<any[]>('GET', `/budgets?month=${month()}`) }),
+    homeText: (d) => { const l = sum(d.budgets.map((b: any) => b.limit_q)); return l ? `${Math.round((sum(d.budgets.map((b: any) => b.spent_q)) / l) * 100)}% istifadə olunub` : 'Limit qoyulmayıb'; },
+    tiles: (d) => {
+      const l = sum(d.budgets.map((b: any) => b.limit_q)); const s = sum(d.budgets.map((b: any) => b.spent_q));
+      return [{ k: 'Plan', v: formatAmount(l) }, { k: 'Xərclənib', v: formatAmount(s) }, { k: 'Qalıb', v: formatAmount(l - s), alert: l - s < 0 }];
+    },
+    rows: (d) => d.budgets.map((b: any) => ({
+      item: b, title: b.name, meta: `Limit ${formatAmount(b.limit_q)}`, amount: formatAmount(b.spent_q), late: b.over, bar: { pct: b.pct, over: b.over },
+    })),
+    form: {
+      title: (item) => (item ? 'Limiti düzəlt' : 'Limit təyin et'),
+      fields: [
+        { key: 'category_id', label: 'Kateqoriya', kind: 'ref', required: true, options: (d) => d.categories.filter((c: any) => c.kind === 'expense').map((c: any) => [String(c.id), c.name] as Opt) },
+        { key: 'limit_q', label: 'Aylıq limit, ₼', kind: 'money', required: true },
+      ],
+      initial: (item): Record<string, string> => (item ? { category_id: String(item.category_id), limit_q: qToInput(item.limit_q) } : {}),
+      submit: async (v) => { await api('PUT', '/budgets', { month: month(), ...v }); },
+    },
+  },
+  {
+    id: 'yigim', parent: 'maliyye', title: 'Yığım hədəfləri', addLabel: 'Yeni hədəf',
+    load: () => api<any[]>('GET', '/savings-goals'),
+    homeText: (d: any[]) => `${d.length} hədəf`,
+    tiles: (d: any[]) => [{ k: 'Yığılıb', v: formatAmount(sum(d.map((g) => g.saved_q))) }, { k: 'Hədəf', v: formatAmount(sum(d.map((g) => g.target_q))) }],
+    rows: (d: any[]) => d.map((g) => ({
+      item: g, title: g.name, meta: [g.due_date && `Son tarix: ${fmtDay(g.due_date)}`, g.monthly_q && `Ayda ${formatAmount(g.monthly_q)}`].filter(Boolean).join(' · '),
+      amount: `${formatAmount(g.saved_q)} / ${formatAmount(g.target_q)}`, bar: { pct: Math.min(100, Math.round((g.saved_q / g.target_q) * 100)) },
+    })),
+    form: crudForm('/savings-goals', [
+      { key: 'name', label: 'Hədəf', kind: 'text', required: true },
+      { key: 'target_q', label: 'Məbləğ, ₼', kind: 'money', required: true },
+      { key: 'saved_q', label: 'Yığılıb, ₼', kind: 'money' },
+      { key: 'due_date', label: 'Son tarix', kind: 'date' },
+      { key: 'monthly_q', label: 'Aylıq ayrılan, ₼', kind: 'money' },
+    ], 'Yeni hədəf', 'Hədəfi düzəlt'),
+  },
+  {
+    id: 'hesabatlar', parent: 'maliyye', title: 'Hesabatlar',
+    reloadOnChip: true, defaultChip: 'month',
+    chips: [{ id: 'week', label: 'Həftə' }, { id: 'month', label: 'Ay' }, { id: 'year', label: 'İl' }],
+    load: (chip) => api<any>('GET', `/reports/summary?period=${chip || 'month'}`),
+    homeText: (d) => `Bu ay xalis ${d.net_q >= 0 ? '+' : ''}${formatAmount(d.net_q)}`,
+    tiles: (d) => [
+      { k: 'Gəlir', v: formatAmount(d.income_q) }, { k: 'Xərc', v: formatAmount(d.expense_q) },
+      { k: 'Xalis', v: `${d.net_q > 0 ? '+' : ''}${formatAmount(d.net_q)}`, alert: d.net_q < 0 },
+    ],
+    rows: (d) => [
+      { item: null, title: 'Yığım norması', meta: 'Gəlirin neçə faizi qalır', amount: d.savingsRate === null ? '—' : `${d.savingsRate}%` },
+      { item: null, title: 'Cari qalıq', meta: 'Bütün hesablar', amount: formatAmount(d.balance_q) },
+      { item: null, title: 'Növbəti 30 gün üçün proqnoz', meta: 'Gözlənilən gəlir, xərc və ödənişlər nəzərə alınıb', amount: formatAmount(d.forecast30_q) },
+      ...d.byCategory.map((c: any) => ({ item: null, title: c.category, meta: 'Xərc kateqoriyası', amount: formatAmount(c.amount_q) })),
+    ],
+  },
+];

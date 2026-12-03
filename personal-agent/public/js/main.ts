@@ -1,0 +1,50 @@
+import { api, setAuthHandler, errorText } from './api.js';
+import { SECTIONS, SPECS } from './specs.js';
+import { showLogin } from './screens/login.js';
+import { homeView } from './screens/home.js';
+import { sectionView } from './screens/section.js';
+import { leafView, handleLeafClick } from './screens/leaf.js';
+import { closeSheet, esc, toast } from './ui.js';
+
+const app = document.getElementById('app')!;
+let renderToken = 0;
+
+async function render(): Promise<void> {
+  const token = ++renderToken;
+  const h = location.hash.replace('#', '');
+  try {
+    let html: string;
+    if (SECTIONS.some((s) => s.id === h)) html = await sectionView(h);
+    else if (SPECS.some((s) => s.id === h)) html = await leafView(h, () => void render());
+    else html = await homeView();
+    if (token !== renderToken) return;
+    const y = window.scrollY;
+    app.innerHTML = html;
+    window.scrollTo(0, location.hash === lastHash ? y : 0);
+    lastHash = location.hash;
+  } catch (e) {
+    if (token === renderToken) app.innerHTML = `<div class="screen"><p class="err">${esc(errorText(e))}</p></div>`;
+  }
+}
+let lastHash = '';
+
+function start(): void {
+  void render();
+}
+
+setAuthHandler(() => { closeSheet(); showLogin(app, start); });
+window.addEventListener('hashchange', () => { closeSheet(); void render(); });
+document.addEventListener('keydown', (e) => {
+  const t = e.target as HTMLElement;
+  if ((e.key === 'Enter' || e.key === ' ') && t.matches?.('[data-row]')) { e.preventDefault(); t.click(); }
+});
+document.addEventListener('click', (e) => {
+  const el = e.target as HTMLElement;
+  if (el.closest('#sheetwrap')) return;
+  const go = el.closest<HTMLElement>('[data-go]');
+  if (go) { location.hash = go.dataset.go!; return; }
+  if (!handleLeafClick(el)) return;
+});
+
+api('GET', '/me').then(start).catch(() => { /* auth handler shows login */ });
+window.addEventListener('unhandledrejection', (e) => { toast(errorText(e.reason)); });

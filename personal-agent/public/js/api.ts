@@ -1,0 +1,44 @@
+export class ApiError extends Error {
+  constructor(public status: number, public code: string) {
+    super(code);
+  }
+}
+
+let onAuthRequired: () => void = () => {};
+export function setAuthHandler(fn: () => void): void {
+  onAuthRequired = fn;
+}
+
+export async function api<T = unknown>(method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE', path: string, body?: unknown): Promise<T> {
+  const res = await fetch(`/api${path}`, {
+    method,
+    headers: body === undefined ? undefined : { 'content-type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+    credentials: 'same-origin',
+  });
+  if (res.status === 401 && path !== '/login') {
+    onAuthRequired();
+    throw new ApiError(401, 'UNAUTHORIZED');
+  }
+  if (res.status === 204) return undefined as T;
+  const data = (await res.json().catch(() => ({}))) as { error?: string };
+  if (!res.ok) throw new ApiError(res.status, data.error ?? 'ERROR');
+  return data as T;
+}
+
+const MESSAGES: Record<string, string> = {
+  ACCOUNT_HAS_TRANSACTIONS: 'Bu hesabda əməliyyat var, silmək olmur.',
+  OVERPAYMENT: 'Ödəniş qalıq borcdan çoxdur.',
+  ALREADY_PAID: 'Bu ödəniş artıq edilib.',
+  SAME_ACCOUNT: 'Eyni hesaba köçürmək olmur.',
+  VALIDATION: 'Sahələri yoxlayın.',
+  INVALID_REFERENCE: 'Seçilmiş hesab və ya kateqoriya tapılmadı.',
+  IN_USE: 'Bu qeyd başqa yerdə istifadə olunur.',
+  TOO_MANY_ATTEMPTS: 'Çox cəhd oldu. 15 dəqiqə sonra yenidən yoxlayın.',
+  BAD_PASSWORD: 'Parol səhvdir.',
+};
+export function errorText(e: unknown): string {
+  if (e instanceof ApiError) return MESSAGES[e.code] ?? 'Xəta baş verdi. Yenidən yoxlayın.';
+  if (e instanceof Error) return e.message;
+  return 'Xəta baş verdi.';
+}
