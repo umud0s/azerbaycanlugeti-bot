@@ -1,7 +1,7 @@
 /* Səs effektləri: hamısı Web Audio ilə yerindəcə sintez olunur, heç bir səs faylı yoxdur.
    Brauzer səsi yalnız istifadəçi toxunuşundan sonra açmağa icazə verir, ona görə kontekst ilk səsdə yaranır. */
 
-export type Sfx = 'key' | 'tap' | 'tick' | 'back' | 'open' | 'close' | 'success' | 'delete' | 'error' | 'hoot';
+export type Sfx = 'key' | 'keyup' | 'tap' | 'tick' | 'back' | 'open' | 'close' | 'success' | 'delete' | 'error' | 'hoot';
 
 const PREF = 'bayqush.sound';
 function readPref(): boolean {
@@ -48,21 +48,22 @@ function tone(c: AudioContext, t: Tone): void {
   osc.stop(start + t.dur + 0.02);
 }
 
-/** Qısa «klik» səs-küyü: düymənin plastik zərbəsi. */
-function click(c: AudioContext, at: number, dur: number, vol: number, hz: number): void {
-  const start = c.currentTime + at;
-  const len = Math.max(1, Math.floor(c.sampleRate * dur));
+/** Süzgəcdən keçmiş qısa səs-küy partlayışı: klaviatura düyməsinin plastik zərbəsi. */
+function burst(c: AudioContext, o: { at?: number; dur: number; vol: number; hz: number; type?: BiquadFilterType; q?: number }): void {
+  const start = c.currentTime + (o.at ?? 0);
+  const len = Math.max(1, Math.floor(c.sampleRate * o.dur));
   const buf = c.createBuffer(1, len, c.sampleRate);
   const d = buf.getChannelData(0);
-  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len) ** 2;
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len) ** 2.2;
   const src = c.createBufferSource();
   src.buffer = buf;
-  const hp = c.createBiquadFilter();
-  hp.type = 'highpass';
-  hp.frequency.value = hz;
+  const f = c.createBiquadFilter();
+  f.type = o.type ?? 'bandpass';
+  f.frequency.value = o.hz;
+  f.Q.value = o.q ?? 0.9;
   const g = c.createGain();
-  g.gain.value = vol;
-  src.connect(hp).connect(g).connect(c.destination);
+  g.gain.value = o.vol;
+  src.connect(f).connect(g).connect(c.destination);
   src.start(start);
 }
 
@@ -75,11 +76,20 @@ export function play(name: Sfx): void {
   const c = audio();
   if (!c) return;
   switch (name) {
-    case 'key': // böyük düymə: qalın «tok» və plastik klik
-      tone(c, { f: 190, to: 62, dur: 0.11, vol: 0.55 });
-      click(c, 0, 0.025, 0.3, 1500);
-      try { navigator.vibrate?.(12); } catch { /* dəstəklənmir */ }
+    case 'key': { // klaviatura düyməsinin basılması: kəskin «klak» və dibə dəyən yumşaq «tok»
+      const v = 0.94 + Math.random() * 0.12; // hər basış bir az fərqli, canlı səslənir
+      burst(c, { dur: 0.03, vol: 0.9, hz: 2900 * v, q: 1.1 });
+      burst(c, { dur: 0.012, vol: 0.5, hz: 6500, type: 'highpass' });
+      tone(c, { f: 170 * v, to: 85, dur: 0.07, vol: 0.4 });
+      try { navigator.vibrate?.(8); } catch { /* dəstəklənmir */ }
       break;
+    }
+    case 'keyup': { // düymə qalxanda: daha yüngül «tık»
+      const v = 0.94 + Math.random() * 0.12;
+      burst(c, { dur: 0.016, vol: 0.45, hz: 4200 * v, q: 1.3 });
+      tone(c, { f: 120 * v, to: 90, dur: 0.03, vol: 0.08 });
+      break;
+    }
     case 'tap': tone(c, { f: 880, to: 700, dur: 0.04, vol: 0.12, type: 'triangle' }); break;
     case 'tick': tone(c, { f: 1250, to: 1100, dur: 0.03, vol: 0.1, type: 'triangle' }); break;
     case 'back': tone(c, { f: 560, to: 330, dur: 0.1, vol: 0.14, type: 'triangle' }); break;
@@ -91,7 +101,7 @@ export function play(name: Sfx): void {
       break;
     case 'delete':
       tone(c, { f: 320, to: 100, dur: 0.2, vol: 0.18, type: 'triangle' });
-      click(c, 0, 0.04, 0.12, 900);
+      burst(c, { dur: 0.04, vol: 0.12, hz: 900, type: 'highpass' });
       break;
     case 'error':
       tone(c, { f: 190, dur: 0.1, vol: 0.14, type: 'square' });

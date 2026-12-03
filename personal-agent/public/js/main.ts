@@ -41,11 +41,15 @@ document.addEventListener('keydown', (e) => {
   const t = e.target as HTMLElement;
   if ((e.key === 'Enter' || e.key === ' ') && t.matches?.('[data-row]')) { e.preventDefault(); t.click(); }
 });
-// Böyük düymə toxunan kimi səslənir (klaviatura düyməsi kimi), qalan toxunuşlar klikdə.
+// Böyük kart klaviatura düyməsi kimi: basılanda «klak», qalxanda «tık». Qalan toxunuşlar klikdə.
+let keyHeld = false;
 document.addEventListener('pointerdown', (e) => {
   unlockAudio();
-  if ((e.target as HTMLElement).closest?.('.card1')) play('key');
+  if ((e.target as HTMLElement).closest?.('.card1')) { keyHeld = true; play('key'); }
 });
+const keyRelease = () => { if (keyHeld) { keyHeld = false; play('keyup'); } };
+document.addEventListener('pointerup', keyRelease);
+document.addEventListener('pointercancel', keyRelease);
 function clickSound(el: HTMLElement): void {
   if (el.closest('.card1, [data-row], [data-add], [data-top], [data-logout]')) return; // öz səsi var
   if (el.closest('[data-owl]')) play('hoot');

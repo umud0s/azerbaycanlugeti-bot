@@ -14,5 +14,5 @@ export async function homeView(): Promise<string> {
     }));
     return `<button class="card1 ${s.cls}" data-go="${s.id}"><h2>${esc(s.title)}</h2><div class="row"><span class="sub num">${esc(texts.filter(Boolean).join(' · '))}</span>${ICON_ARROW}</div></button>`;
   }));
-  return `<div class="screen"><div class="hello"><div class="hello-row"><p class="date">${esc(fmtDay(today))} · ${DAYS[dow]}</p><img class="owl-sm" data-owl="1" src="/icons/icon-192.png" width="56" height="56" alt="Bayquş" decoding="async"></div><h1>Salam. Bu günün xülasəsi hazırdır.</h1></div><div class="home">${cards.join('')}</div><p class="note"><button class="more" data-go="ayarlar">Ayarlar</button> &nbsp; <button class="more" data-logout="1">Çıxış</button></p></div>`;
+  return `<div class="screen"><div class="hello"><img class="owl-sm" data-owl="1" src="/icons/icon-192.png" width="84" height="84" alt="Bayquş" decoding="async"><div class="hello-row"><p class="date">${esc(fmtDay(today))} · ${DAYS[dow]}</p></div><h1>Salam. Bu günün xülasəsi hazırdır.</h1></div><div class="home">${cards.join('')}</div><p class="note"><button class="more" data-go="ayarlar">Ayarlar</button> &nbsp; <button class="more" data-logout="1">Çıxış</button></p></div>`;
 }

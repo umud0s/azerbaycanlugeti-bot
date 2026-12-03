@@ -66,6 +66,31 @@ describe('səs effektləri', () => {
     await page.close();
   });
 
+  it('bayquş ana səhifədə yuxarıda mərkəzdədir; böyük kart basılanda və buraxılanda klaviatura səsi çıxır', async () => {
+    const { page } = await newPhone(browser);
+    await spyAudio(page);
+    await login(page, srv.url);
+    await page.waitForSelector('.owl-sm');
+    const r = await page.evaluate(() => {
+      const o = document.querySelector('.owl-sm')!.getBoundingClientRect();
+      const c = document.querySelector('.card1')!.getBoundingClientRect();
+      return { off: Math.abs(o.left + o.width / 2 - innerWidth / 2), above: o.bottom <= c.top, top: o.top };
+    });
+    expect(r.off).toBeLessThan(2);
+    expect(r.above).toBe(true);
+    expect(r.top).toBeLessThan(200);
+
+    const box = (await (await page.$('.card1'))!.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    const n0 = await count(page);
+    await page.mouse.down();
+    const n1 = await count(page);
+    expect(n1).toBeGreaterThan(n0); // basılma: «klak»
+    await page.mouse.up();
+    expect(await count(page)).toBeGreaterThan(n1); // buraxılma: «tık»
+    await page.waitForSelector('.card2');
+    await page.close();
+  });
   it('İş sözündəki nöqtə kəsilmir: başlığın qutusu nöqtəni də əhatə edir', async () => {
     const { page } = await newPhone(browser);
     await login(page, srv.url);
