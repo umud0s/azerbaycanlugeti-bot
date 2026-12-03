@@ -10,16 +10,26 @@ DIR="${DIR:-/opt/personal-agent}"
 APP="$DIR/personal-agent"
 
 # 1) Parolu əvvəl yoxla: sistemə toxunmazdan öncə.
+#    Hazır heş verilibsə (OWNER_PASSWORD_HASH), parol soruşulmur. Nəzarətsiz quraşdırma üçündür.
 PASSWORD="${OWNER_PASSWORD-}"
-if [ -z "$PASSWORD" ] && [ "${NONINTERACTIVE:-0}" != "1" ] && [ -r /dev/tty ]; then
-  read -rsp "Tətbiq üçün yeni parol (ən azı 10 simvol): " PASSWORD < /dev/tty; echo
-  read -rsp "Parolu təkrar yazın: " AGAIN < /dev/tty; echo
-  [ "$PASSWORD" = "$AGAIN" ] || { echo "Parollar uyğun gəlmir." >&2; exit 2; }
+HASH="${OWNER_PASSWORD_HASH-}"
+if [ -n "$HASH" ]; then
+  if ! [[ "$HASH" =~ ^scrypt:[0-9a-f]{32}:[0-9a-f]{128}$ ]]; then
+    echo "OWNER_PASSWORD_HASH formatı düzgün deyil (parol xətası)." >&2
+    exit 2
+  fi
+else
+  if [ -z "$PASSWORD" ] && [ "${NONINTERACTIVE:-0}" != "1" ] && [ -r /dev/tty ]; then
+    read -rsp "Tətbiq üçün yeni parol (ən azı 10 simvol): " PASSWORD < /dev/tty; echo
+    read -rsp "Parolu təkrar yazın: " AGAIN < /dev/tty; echo
+    [ "$PASSWORD" = "$AGAIN" ] || { echo "Parollar uyğun gəlmir." >&2; exit 2; }
+  fi
+  if [ "${#PASSWORD}" -lt 10 ]; then
+    echo "Parol boş və ya 10 simvoldan qısadır. Quraşdırma dayandırıldı." >&2
+    exit 2
+  fi
 fi
-if [ "${#PASSWORD}" -lt 10 ]; then
-  echo "Parol boş və ya 10 simvoldan qısadır. Quraşdırma dayandırıldı." >&2
-  exit 2
-fi
+[ "${DRY_RUN:-0}" = "1" ] && { echo "Yoxlama keçdi (DRY_RUN)."; exit 0; }
 
 [ "$(id -u)" -eq 0 ] || { echo "root kimi işlədin." >&2; exit 1; }
 
@@ -63,7 +73,8 @@ cd "$APP"
 if [ ! -f .env ]; then
   ip=$(curl -fsS https://api.ipify.org || hostname -I | awk '{print $1}')
   SITE_ADDRESS="${SITE_ADDRESS:-$(echo "$ip" | tr . -).sslip.io}"
-  hash=$(python3 "$APP/deploy/hash_password.py" <<<"$PASSWORD")
+  hash="$HASH"
+  [ -n "$hash" ] || hash=$(python3 "$APP/deploy/hash_password.py" <<<"$PASSWORD")
   umask 077
   {
     echo "SITE_ADDRESS=$SITE_ADDRESS"

@@ -24,6 +24,11 @@ describe('deploy scripts', () => {
     expect(compose).toMatch(/\.\/data:\/data/);
     expect(compose).toMatch(/restart: unless-stopped/);
   });
+  it('bootstrap accepts a ready-made password hash (for unattended installs) and validates its shape', () => {
+    const good = 'scrypt:' + 'a'.repeat(32) + ':' + 'b'.repeat(128);
+    expect(sh(['deploy/bootstrap.sh'], { OWNER_PASSWORD_HASH: good, NONINTERACTIVE: '1', DRY_RUN: '1' }).status).toBe(0);
+    expect(sh(['deploy/bootstrap.sh'], { OWNER_PASSWORD_HASH: 'scrypt:zz:yy', NONINTERACTIVE: '1', DRY_RUN: '1' }).status).toBe(2);
+  });
   it('the data directory is writable by the unprivileged container user', () => {
     expect(fs.readFileSync('deploy/bootstrap.sh', 'utf8')).toMatch(/chown 1000:1000 data/);
   });
