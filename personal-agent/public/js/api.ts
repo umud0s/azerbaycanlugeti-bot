@@ -1,3 +1,5 @@
+import { play } from './sound.js';
+
 export class ApiError extends Error {
   constructor(public status: number, public code: string) {
     super(code);
@@ -16,13 +18,22 @@ export async function api<T = unknown>(method: 'GET' | 'POST' | 'PATCH' | 'PUT' 
     body: body === undefined ? undefined : JSON.stringify(body),
     credentials: 'same-origin',
   });
+  // Dəyişiklik edən hər əməliyyatın nəticəsi səslə bildirilir: uğur, silmə, giriş, xəta.
+  const mutating = method !== 'GET';
   if (res.status === 401 && path !== '/login') {
     onAuthRequired();
     throw new ApiError(401, 'UNAUTHORIZED');
   }
-  if (res.status === 204) return undefined as T;
+  if (res.status === 204) {
+    if (mutating) play(path === '/login' ? 'hoot' : path === '/logout' ? 'back' : method === 'DELETE' ? 'delete' : 'success');
+    return undefined as T;
+  }
   const data = (await res.json().catch(() => ({}))) as { error?: string };
-  if (!res.ok) throw new ApiError(res.status, data.error ?? 'ERROR');
+  if (!res.ok) {
+    if (mutating) play('error');
+    throw new ApiError(res.status, data.error ?? 'ERROR');
+  }
+  if (mutating) play(method === 'DELETE' ? 'delete' : 'success');
   return data as T;
 }
 

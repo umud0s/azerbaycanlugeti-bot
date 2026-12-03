@@ -1,5 +1,6 @@
 import { api, errorText } from '../api.js';
 import { esc, toast, ICON_BACK } from '../ui.js';
+import { soundOn, setSound } from '../sound.js';
 
 type TgStatus = { connected: boolean; bot_username: string | null; linked: boolean; pair_code: string | null };
 
@@ -28,11 +29,17 @@ export async function settingsView(): Promise<string> {
       <div class="btns"><button class="btn danger" data-act="tg-remove">Telegramı ayır</button></div></div>`;
   }
   return `<div class="screen"><div class="top"><button class="back" data-go="">${ICON_BACK}Ana səhifə</button></div>
-    <div class="head2"><h1>Ayarlar</h1></div><div style="margin-top:14px">${body}</div></div>`;
+    <div class="head2"><h1>Ayarlar</h1></div>
+    <div class="panel" style="margin-top:14px"><h2>Səs effektləri</h2>
+      <p>Düymələrə toxunanda, yadda saxlayanda, siləndə və xəta olanda səs çıxır. Telefonun zəng səsi sönülüdürsə, səslər eşidilməz.</p>
+      <div class="btns"><button class="btn ${soundOn() ? 'main' : 'alt'}" data-act="snd-toggle" aria-pressed="${soundOn()}">${soundOn() ? 'Səs açıqdır' : 'Səs bağlıdır'}</button></div></div>
+    <div style="margin-top:14px">${body}</div></div>`;
 }
 
 /** Ayarlar ekranındakı düymələr. Tanınan düymə idisə true qaytarır. */
 export function handleSettingsClick(el: HTMLElement, rerender: () => void): boolean {
+  const snd = el.closest<HTMLElement>('[data-act="snd-toggle"]');
+  if (snd) { setSound(!soundOn()); rerender(); return true; }
   const btn = el.closest<HTMLElement>('[data-act^="tg-"]');
   if (!btn) return false;
   const act = btn.dataset.act!;

@@ -38,7 +38,7 @@ describe('Ayarlar: Telegram', () => {
     await page.waitForSelector('.amt');
     const code = (await page.textContent('.amt'))!.trim();
     expect(code).toMatch(/^\d{6}$/);
-    expect(await page.textContent('.panel')).toContain('@umud_bot');
+    expect(await page.textContent('#app')).toContain('@umud_bot');
     expect(await page.content()).not.toContain(GOOD);
 
     setSetting(srv.db, TG.chatId, '55'); // bot kodu qəbul etmiş kimi

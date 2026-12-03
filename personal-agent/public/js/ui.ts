@@ -2,6 +2,7 @@
 import { parseAmount } from '../../src/money/amount.js';
 import { bakuLocalToIso, isoToBakuLocal, qToInput } from './time.js';
 import { errorText } from './api.js';
+import { play } from './sound.js';
 import type { Field, Opt, Values } from './types.js';
 
 export const esc = (s: unknown): string =>
@@ -72,9 +73,10 @@ export type SheetOpts = {
 };
 
 export function openSheet(o: SheetOpts): void {
-  closeSheet();
+  closeSheet(true);
   const w = document.createElement('div');
   w.id = 'sheetwrap';
+  play('open');
   let html = `<div class="scrim" data-sheet-scrim="1"><div class="sheet" role="dialog" aria-label="${esc(o.title)}"><h2>${esc(o.title)}</h2>`;
   o.fields.forEach((f, i) => {
     const id = `f_${i}`;
@@ -123,6 +125,10 @@ export function openSheet(o: SheetOpts): void {
   w.querySelector<HTMLElement>('input,select')?.focus();
 }
 
-export function closeSheet(): void {
-  document.getElementById('sheetwrap')?.remove();
+/** quiet: yeni panel açılanda köhnənin bağlanma səsi çıxmasın. */
+export function closeSheet(quiet = false): void {
+  const w = document.getElementById('sheetwrap');
+  if (!w) return;
+  w.remove();
+  if (!quiet) play('close');
 }

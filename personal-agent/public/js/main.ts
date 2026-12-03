@@ -6,6 +6,7 @@ import { sectionView } from './screens/section.js';
 import { leafView, handleLeafClick } from './screens/leaf.js';
 import { settingsView, handleSettingsClick } from './screens/settings.js';
 import { closeSheet, esc, toast } from './ui.js';
+import { play, unlockAudio } from './sound.js';
 
 const app = document.getElementById('app')!;
 let renderToken = 0;
@@ -40,9 +41,22 @@ document.addEventListener('keydown', (e) => {
   const t = e.target as HTMLElement;
   if ((e.key === 'Enter' || e.key === ' ') && t.matches?.('[data-row]')) { e.preventDefault(); t.click(); }
 });
+// Böyük düymə toxunan kimi səslənir (klaviatura düyməsi kimi), qalan toxunuşlar klikdə.
+document.addEventListener('pointerdown', (e) => {
+  unlockAudio();
+  if ((e.target as HTMLElement).closest?.('.card1')) play('key');
+});
+function clickSound(el: HTMLElement): void {
+  if (el.closest('.card1, [data-row], [data-add], [data-top], [data-logout]')) return; // öz səsi var
+  if (el.closest('[data-owl]')) play('hoot');
+  else if (el.closest('.back')) play('back');
+  else if (el.closest('[data-chip]')) play('tick');
+  else if (el.closest('button, [data-go]')) play('tap');
+}
 document.addEventListener('click', (e) => {
   const el = e.target as HTMLElement;
   if (el.closest('#sheetwrap')) return;
+  clickSound(el);
   if (el.closest('[data-logout]')) { void api('POST', '/logout').then(() => showLogin(app, start)); return; }
   const go = el.closest<HTMLElement>('[data-go]');
   if (go?.classList.contains('card1')) {
