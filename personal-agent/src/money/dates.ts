@@ -24,3 +24,17 @@ export function addDays(day: string, n: number): string {
 export function bakuNoonIso(day: string): string {
   return `${day}T08:00:00.000Z`;
 }
+
+export type Period = 'week' | 'month' | 'year';
+/** Verilən gün daxil olan həftənin (bazar ertəsi–bazar), ayın və ya ilin ilk və son günü. */
+export function periodRange(period: Period, day: string): { from: string; to: string } {
+  const [y, m, d] = day.split('-').map(Number);
+  if (period === 'year') return { from: `${y}-01-01`, to: `${y}-12-31` };
+  if (period === 'month') {
+    const month = day.slice(0, 7);
+    return { from: `${month}-01`, to: `${month}-${String(daysInMonth(month)).padStart(2, '0')}` };
+  }
+  const dow = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+  const from = addDays(day, -((dow + 6) % 7));
+  return { from, to: addDays(from, 6) };
+}

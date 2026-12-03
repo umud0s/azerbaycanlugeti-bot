@@ -8,7 +8,18 @@ export type ResourceSpec = {
   create: ZodObject<ZodRawShape>;
   searchFields: string[];
   orderBy: string;
+  /** GET və cavablarda sətrə hesablanmış sahələr əlavə edir. */
+  decorate?: (row: Record<string, unknown>) => Record<string, unknown>;
+  /** Silməzdən əvvəl çağırılır; sətir qaytarsa 409 verilir. */
+  beforeDelete?: (id: number) => string | null;
 };
+
+function constraintReply(e: unknown): { code: number; error: string } | null {
+  const msg = e instanceof Error ? e.message : '';
+  if (msg.includes('FOREIGN KEY')) return { code: 400, error: 'INVALID_REFERENCE' };
+  if (msg.includes('UNIQUE')) return { code: 409, error: 'DUPLICATE' };
+  return null;
+}
 
 export const text = (max = 500) => z.string().trim().max(max);
 export const reqText = (max = 500) => z.string().trim().min(1).max(max);
@@ -19,16 +30,21 @@ const az = (s: unknown) => String(s ?? '').toLocaleLowerCase('az');
 export function registerCrud(app: FastifyInstance, db: Db, spec: ResourceSpec): void {
   const patchSchema = spec.create.partial();
   const base = `/api/${spec.path}`;
-  const get = (id: number) => db.prepare(`SELECT * FROM ${spec.table} WHERE id = ?`).get(id);
+  const dec = (r: Record<string, unknown>) => (spec.decorate ? spec.decorate(r) : r);
+  const get = (id: number) => {
+    const r = db.prepare(`SELECT * FROM ${spec.table} WHERE id = ?`).get(id) as Record<string, unknown> | undefined;
+    return r ? dec(r) : undefined;
+  };
 
   app.get(base, async (req) => {
     const { q, status } = req.query as { q?: string; status?: string };
     const rows = (status
       ? db.prepare(`SELECT * FROM ${spec.table} WHERE status = ? ORDER BY ${spec.orderBy}`).all(status)
       : db.prepare(`SELECT * FROM ${spec.table} ORDER BY ${spec.orderBy}`).all()) as Record<string, unknown>[];
-    if (!q) return rows;
+    const out = rows.map(dec);
+    if (!q) return out;
     const needle = az(q);
-    return rows.filter((r) => spec.searchFields.some((f) => az(r[f]).includes(needle)));
+    return out.filter((r) => spec.searchFields.some((f) => az(r[f]).includes(needle)));
   });
 
   app.post(base, async (req, reply) => {
@@ -38,8 +54,14 @@ export function registerCrud(app: FastifyInstance, db: Db, spec: ResourceSpec): 
     const sql = keys.length
       ? `INSERT INTO ${spec.table} (${keys.join(',')}) VALUES (${keys.map(() => '?').join(',')})`
       : `INSERT INTO ${spec.table} DEFAULT VALUES`;
-    const info = db.prepare(sql).run(...keys.map((k) => parsed.data[k] as never));
-    return reply.code(201).send(get(Number(info.lastInsertRowid)));
+    try {
+      const info = db.prepare(sql).run(...keys.map((k) => parsed.data[k] as never));
+      return reply.code(201).send(get(Number(info.lastInsertRowid)));
+    } catch (e) {
+      const c = constraintReply(e);
+      if (c) return reply.code(c.code).send({ error: c.error });
+      throw e;
+    }
   });
 
   app.patch(`${base}/:id`, async (req, reply) => {
@@ -49,15 +71,29 @@ export function registerCrud(app: FastifyInstance, db: Db, spec: ResourceSpec): 
     if (!parsed.success) return reply.code(400).send({ error: 'VALIDATION', issues: parsed.error.issues });
     const keys = Object.keys(parsed.data).filter((k) => parsed.data[k] !== undefined);
     if (keys.length) {
-      db.prepare(`UPDATE ${spec.table} SET ${keys.map((k) => `${k} = ?`).join(',')}, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?`)
-        .run(...keys.map((k) => parsed.data[k] as never), id);
+      try {
+        db.prepare(`UPDATE ${spec.table} SET ${keys.map((k) => `${k} = ?`).join(',')}, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?`)
+          .run(...keys.map((k) => parsed.data[k] as never), id);
+      } catch (e) {
+        const c = constraintReply(e);
+        if (c) return reply.code(c.code).send({ error: c.error });
+        throw e;
+      }
     }
     return get(id);
   });
 
   app.delete(`${base}/:id`, async (req, reply) => {
     const id = Number((req.params as { id: string }).id);
-    const info = db.prepare(`DELETE FROM ${spec.table} WHERE id = ?`).run(id);
-    return info.changes ? reply.code(204).send() : reply.code(404).send({ error: 'NOT_FOUND' });
+    if (!get(id)) return reply.code(404).send({ error: 'NOT_FOUND' });
+    const blocked = spec.beforeDelete?.(id);
+    if (blocked) return reply.code(409).send({ error: blocked });
+    try {
+      db.prepare(`DELETE FROM ${spec.table} WHERE id = ?`).run(id);
+    } catch (e) {
+      if (e instanceof Error && e.message.includes('FOREIGN KEY')) return reply.code(409).send({ error: 'IN_USE' });
+      throw e;
+    }
+    return reply.code(204).send();
   });
 }
