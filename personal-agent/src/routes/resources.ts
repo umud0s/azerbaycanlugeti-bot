@@ -2,24 +2,41 @@ import { z } from 'zod';
 import type { FastifyInstance } from 'fastify';
 import type { Db } from '../db/index.js';
 import { registerCrud, text, reqText, moneyQ, type ResourceSpec } from './crud.js';
+import { nextOccurrence } from '../work/recurrence.js';
+import { findConflicts, buildCalendar } from '../work/calendar.js';
 
 const optText = text().nullish();
 const pct = z.number().int().min(0).max(100);
 
-const specs: ResourceSpec[] = [
+const dateText = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const isoText = z.string().refine((v) => !Number.isNaN(Date.parse(v)));
+const repeatEnum = z.enum(['daily', 'weekly', 'monthly']);
+
+const makeSpecs = (db: Db, now: () => Date): ResourceSpec[] => [
   {
     path: 'tasks', table: 'tasks', searchFields: ['title', 'assignee', 'form'], orderBy: "due_at IS NULL, due_at, id",
     create: z.object({
       title: reqText(), due_at: optText, assignee: optText, form: optText,
       status: z.enum(['planned', 'doing', 'waiting', 'done', 'late']).optional(),
-      remind_before_min: z.number().int().min(0).max(100000).nullish(),
+      remind_before_min: z.number().int().min(0).max(100000).nullish(), repeat: repeatEnum.nullish(),
     }),
+    /** Təkrarlanan tapşırıq «bitib» olanda bağlanmır: növbəti vaxta keçir. Tarixsiz təkrar mənasızdır. */
+    prepare: (data, existing) => {
+      const repeat = (data.repeat === undefined ? existing?.repeat : data.repeat) as string | null | undefined;
+      const due = (data.due_at === undefined ? existing?.due_at : data.due_at) as string | null | undefined;
+      if (repeat && !due) return { error: 'REPEAT_NEEDS_DATE' };
+      if (repeat && data.status === 'done') {
+        return { data: { ...data, due_at: nextOccurrence(due!, repeat as 'daily' | 'weekly' | 'monthly', now()), status: 'planned' } };
+      }
+      return { data };
+    },
   },
   {
     path: 'meetings', table: 'meetings', searchFields: ['topic', 'with_whom', 'place', 'result'], orderBy: 'at IS NULL, at DESC, id',
     create: z.object({
       topic: reqText(), at: optText, with_whom: optText, place: optText,
       status: z.enum(['planned', 'held', 'cancelled']).optional(), result: optText,
+      duration_min: z.number().int().min(5).max(1440).optional(),
     }),
   },
   {
@@ -28,6 +45,42 @@ const specs: ResourceSpec[] = [
       name: reqText(), kind: optText, status: z.enum(['active', 'waiting', 'done']).optional(),
       progress: pct.optional(), due_date: optText, budget_q: moneyQ.nullish(),
     }),
+    /** Layihəyə bağlı gəlir/xərc (yalnız həyata keçmiş əməliyyatlar). */
+    decorate: (p) => {
+      const r = db.prepare(
+        "SELECT COALESCE(SUM(CASE WHEN kind = 'income' THEN amount_q END), 0) AS inc, COALESCE(SUM(CASE WHEN kind = 'expense' THEN amount_q END), 0) AS exp FROM transactions WHERE project_id = ? AND status = 'done'",
+      ).get(p.id) as { inc: number; exp: number };
+      return { ...p, income_q: r.inc, expense_q: r.exp, profit_q: r.inc - r.exp };
+    },
+    /** Layihə silinəndə əməliyyatlar qalır, sadəcə layihədən ayrılır. */
+    beforeDelete: (id) => { db.prepare('UPDATE transactions SET project_id = NULL WHERE project_id = ?').run(id); return null; },
+  },
+  {
+    path: 'medications', table: 'medications', searchFields: ['name', 'dose'], orderBy: 'active DESC, name',
+    create: z.object({
+      name: reqText(), dose: optText, times: z.string().trim().min(1).max(100),
+      start_date: dateText.nullish(), end_date: dateText.nullish(), active: z.number().int().min(0).max(1).optional(),
+    }),
+    prepare: (data) => {
+      if (data.times !== undefined) {
+        const parts = String(data.times).split(/[,;\s]+/).filter(Boolean);
+        const ok = parts.map((x) => /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(x)).every(Boolean);
+        if (!parts.length || !ok) return { error: 'BAD_TIMES' };
+        data = { ...data, times: [...new Set(parts.map((x) => x.padStart(5, '0')))].sort().join(', ') };
+      }
+      return { data };
+    },
+  },
+  {
+    path: 'health-metrics', table: 'health_metrics', searchFields: ['kind'], orderBy: 'at DESC, id DESC',
+    create: z.object({ kind: z.enum(['weight', 'pulse']), value: z.number().positive(), at: isoText }),
+    prepare: (data, existing) => {
+      const kind = (data.kind ?? existing?.kind) as string;
+      const value = (data.value ?? existing?.value) as number;
+      const [lo, hi] = kind === 'weight' ? [20, 400] : [20, 250];
+      if (value < lo || value > hi) return { error: 'VALUE_RANGE' };
+      return { data };
+    },
   },
   {
     path: 'health-entries', table: 'health_entries', searchFields: ['title', 'kind'], orderBy: 'at IS NULL, at, id',
@@ -60,6 +113,18 @@ const specs: ResourceSpec[] = [
   },
 ];
 
-export function registerResources(app: FastifyInstance, db: Db): void {
-  for (const s of specs) registerCrud(app, db, s);
+export function registerResources(app: FastifyInstance, db: Db, now: () => Date = () => new Date()): void {
+  for (const s of makeSpecs(db, now)) registerCrud(app, db, s);
+
+  app.get('/api/meetings/conflicts', async (req) => {
+    const q = req.query as { at?: string; duration?: string; exclude?: string };
+    if (!q.at || Number.isNaN(Date.parse(q.at))) return [];
+    const dur = Math.min(1440, Math.max(5, Number(q.duration) || 60));
+    return findConflicts(db, q.at, dur, q.exclude ? Number(q.exclude) : undefined);
+  });
+  app.get('/api/calendar', async (req, reply) => {
+    const q = req.query as { from?: string; to?: string };
+    if (!q.from || !q.to || !/^\d{4}-\d{2}-\d{2}$/.test(q.from) || !/^\d{4}-\d{2}-\d{2}$/.test(q.to) || q.to < q.from) return reply.code(400).send({ error: 'VALIDATION' });
+    return buildCalendar(db, q.from, q.to);
+  });
 }

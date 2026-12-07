@@ -257,3 +257,19 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 .owl-sm { display: block; width: 64px; height: 64px; margin: 2px auto 14px; border-radius: 18px; border-radius: 22px; cursor: pointer; box-shadow: 0 1px 0 #03211a, 0 5px 0 #03211a, 0 16px 16px -8px rgba(3,33,26,.5); transition: transform .12s, box-shadow .12s; }
 .owl-sm:active { transform: translateY(4px); box-shadow: 0 1px 0 #03211a, 0 1px 0 #03211a, 0 5px 6px -3px rgba(3,33,26,.5); }
 [hidden]{display:none!important}
+
+.item .thumb { flex: none; width: 46px; height: 68px; object-fit: cover; border-radius: 6px; background: var(--soft); }
+.dayhead { display: flex; justify-content: space-between; gap: 10px; padding: 14px 0 6px; font-size: var(--ts); font-weight: 800; color: var(--ink); border-bottom: 1px solid var(--line); text-transform: none; }
+.dayhead span:last-child { font-weight: 600; color: var(--mute); }
+.cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; }
+.cal .dow { font-size: 12px; font-weight: 700; color: var(--mute); padding: 2px 0; }
+.cal .day { position: relative; padding: 8px 0 14px; border-radius: 10px; background: var(--soft); font-weight: 700; font-size: 15px; }
+.cal .day.out { opacity: .38; }
+.cal .day.today { outline: 2px solid var(--ink); }
+.cal .day i { position: absolute; left: 50%; bottom: 5px; transform: translateX(-50%); font-style: normal; font-size: 10px; font-weight: 800; color: var(--mute); }
+.cal .day.clash i { color: var(--alert); }
+.chart { width: 100%; height: auto; display: block; }
+.chart .grid { stroke: var(--line); stroke-width: 1; }
+.chart .ln { fill: none; stroke: var(--ink); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.chart .dot { fill: var(--ink); }
+.chart text { font-size: 11px; fill: var(--mute); font-weight: 600; }

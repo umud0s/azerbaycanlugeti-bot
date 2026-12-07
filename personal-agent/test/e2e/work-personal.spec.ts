@@ -82,7 +82,7 @@ describe('work screens', () => {
     await openLeaf(page, 'is', 'gorushler');
     await page.click('[data-add]');
     await page.fill('#f_0', 'Bankla kredit görüşü');
-    await page.selectOption('#f_4', 'held');
+    await page.selectOption('#f_5', 'held');
     await page.click('[data-sheet-save]');
     await page.waitForSelector('.item .pill.late');
     expect(await tile(page, 'Nəticəsi yazılmayıb')).toBe('1');

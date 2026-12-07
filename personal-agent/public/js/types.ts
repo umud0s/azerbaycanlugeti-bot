@@ -14,6 +14,10 @@ export type Tile = { k: string; v: string; alert?: boolean };
 export type Pill = [string, '' | 'done' | 'wait' | 'late'];
 export type RowView = {
   item: any; title: string; meta: string; amount?: string; late?: boolean; pill?: Pill; bar?: { pct: number; over?: boolean };
+  /** Soldakı kiçik şəkil (film afişası). */
+  thumb?: string;
+  /** Başlıq sətri: tarix qrupunun başlığı kimi göstərilir. */
+  head?: boolean;
 };
 export type Chip = { id: string; label: string };
 export type Values = Record<string, unknown>;
@@ -47,4 +51,6 @@ export type Spec = {
   form?: FormDef;
   actions?: (item: any, d: any) => ActionDef[];
   topActions?: ActionDef[];
+  /** Çiplərdən sonra, siyahıdan əvvəl göstərilən hazır HTML (təqvim şəbəkəsi, qrafik). Mətn escape olunmuş olmalıdır. */
+  extra?: (d: any, chip: string) => string;
 };

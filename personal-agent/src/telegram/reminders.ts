@@ -1,6 +1,7 @@
 import type { Db } from '../db/index.js';
 import { addDays, bakuDay } from '../money/dates.js';
 import { formatAmount } from '../money/amount.js';
+import { bakuToIso } from '../work/recurrence.js';
 import { categoryLabel, payTypeLabel } from '../debts.js';
 
 export type Reminder = { key: string; text: string };
@@ -9,6 +10,7 @@ const MIN = 60_000;
 /** Vaxtı keçəndən sonra bu qədər müddət ərzində xatırlatma hələ də göndərilir (server dayanıbsa). */
 const GRACE_MS = 6 * 60 * MIN;
 const MEETING_LEAD_MIN = 30;
+const MED_GRACE_MS = 2 * 60 * MIN;
 
 const hm = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Baku', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 export const bakuHm = (iso: string): string => hm.format(new Date(iso));
@@ -68,6 +70,17 @@ export function dueReminders(db: Db, nowDate: Date): Reminder[] {
     "SELECT id, title, at, remind_before_min AS before FROM health_entries WHERE at IS NOT NULL AND status = 'planned'",
   ).all() as Row[];
   collect(health, 'health', 'Sağlamlıq', now, null, out);
+  // Dərman: gündə bir neçə dəfə, hər vaxt üçün ayrıca; 2 saat ərzində hələ də xatırladılır.
+  const today = bakuDay(nowDate.toISOString());
+  const meds = db.prepare('SELECT id, name, dose, times, start_date, end_date FROM medications WHERE active = 1').all() as { id: number; name: string; dose: string | null; times: string; start_date: string | null; end_date: string | null }[];
+  for (const m of meds) {
+    if ((m.start_date && today < m.start_date) || (m.end_date && today > m.end_date)) continue;
+    for (const t of m.times.split(',').map((x) => x.trim()).filter(Boolean)) {
+      const at = Date.parse(bakuToIso(today, t));
+      if (Number.isNaN(at) || now < at || now > at + MED_GRACE_MS) continue;
+      out.push({ key: `med:${m.id}:${today}:${t}`, text: `Dərman vaxtı: ${m.name}${m.dose ? ` · ${m.dose}` : ''}\nSaat ${t}` });
+    }
+  }
   const debts = db.prepare(
     `SELECT d.id, d.person, d.direction, d.category, d.pay_type, d.due_date, d.installment_q,
             d.principal_q - COALESCE((SELECT SUM(amount_q) FROM debt_payments p WHERE p.debt_id = d.id), 0) AS left_q /* ümumi məbləğ yoxdursa NULL */

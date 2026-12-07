@@ -59,6 +59,13 @@ const MESSAGES: Record<string, string> = {
   NOT_SUBSCRIBED: 'Bu cihaz bildirişə abunə deyil.',
   BAD_CODE: 'Kod səhvdir və ya vaxtı keçib. Doğrulama tətbiqindəki cari kodu yazın.',
   ALREADY_ENABLED: 'İki mərhələli giriş artıq açıqdır.',
+  REPEAT_NEEDS_DATE: 'Təkrarlanan tapşırıq üçün tarix və saat yazın.',
+  BAD_TIMES: 'Saatları 08:00, 20:00 kimi yazın.',
+  VALUE_RANGE: 'Dəyər real aralıqda deyil. Yoxlayın.',
+  BAD_OMDB_KEY: 'OMDb açarı düzgün deyil.',
+  NO_OMDB_KEY: 'Əvvəlcə Ayarlarda OMDb açarını yazın.',
+  MOVIE_NOT_FOUND: 'Film IMDb-də tapılmadı. Adı ingiliscə yazmağı yoxlayın.',
+  LOOKUP_FAILED: 'Film məlumatı gətirilmədi. Bir az sonra yenidən yoxlayın.',
   SEND_FAILED: 'Telegram mesajı göndərə bilmədi. Bir az sonra yenidən yoxlayın.',
 };
 export function errorText(e: unknown): string {

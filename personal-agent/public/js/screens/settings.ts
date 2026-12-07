@@ -18,7 +18,13 @@ const device = (ua: string): string => {
 type AiInfo = { connected: boolean; masked: string | null };
 
 export async function settingsView(): Promise<string> {
-  const [s, ai, si] = await Promise.all([api<TgStatus>('GET', '/settings/telegram'), api<AiInfo>('GET', '/settings/ai'), api<SecInfo>('GET', '/settings/security')]);
+  const [s, ai, si, om] = await Promise.all([api<TgStatus>('GET', '/settings/telegram'), api<AiInfo>('GET', '/settings/ai'), api<SecInfo>('GET', '/settings/security'), api<{ connected: boolean }>('GET', '/settings/omdb')]);
+  const omHtml = om.connected
+    ? `<div class="panel"><h2>Film məlumatı aktivdir</h2><p>Yeni film əlavə edəndə IMDb reytinqi və afişa avtomatik gəlir.</p><div class="btns"><button class="btn danger" data-act="om-remove">Açarı sil</button></div></div>`
+    : `<div class="panel"><h2>Film reytinqi və afişa</h2><p>IMDb reytinqi və afişanın avtomatik gəlməsi üçün pulsuz OMDb açarı lazımdır (omdbapi.com → API Key, gündə 1000 sorğu). Açarı e-poçta göndərirlər.</p>
+      <div class="field"><label for="om-key">OMDb açarı</label><input id="om-key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="a1b2c3d4"></div>
+      <div class="err" id="om-err" role="alert"></div>
+      <div class="btns"><button class="btn main" data-act="om-save">Yadda saxla</button></div></div>`;
   let secHtml: string;
   if (sec && 'recovery' in sec) {
     secHtml = `<div class="panel"><h2>Bərpa kodları</h2><p>Telefonu itirsəniz, bu kodlarla girə bilərsiniz. Hər biri <b>bir dəfə</b> işləyir. İndi başqa yerə yazın, bir daha göstərilməyəcək.</p>
@@ -92,6 +98,7 @@ export async function settingsView(): Promise<string> {
     <div style="margin-top:14px">${pushHtml}</div>
     <div style="margin-top:14px">${body}</div>
     <div style="margin-top:14px">${aiHtml}</div>
+    <div style="margin-top:14px">${omHtml}</div>
     <div style="margin-top:14px;margin-bottom:24px">${logHtml}</div></div>`;
 }
 
@@ -130,21 +137,26 @@ export function handleSettingsClick(el: HTMLElement, rerender: () => void): bool
     })();
     return true;
   }
-  const other = el.closest<HTMLElement>('[data-act^="ai-"]');
+  const other = el.closest<HTMLElement>('[data-act^="ai-"],[data-act^="om-"]');
   if (other) {
     const act = other.dataset.act!;
     void (async () => {
       try {
         if (act === 'ai-save') {
           await api('PUT', '/settings/ai', { key: (document.getElementById('ai-key') as HTMLInputElement).value.trim() });
+        } else if (act === 'om-save') {
+          await api('PUT', '/settings/omdb', { key: (document.getElementById('om-key') as HTMLInputElement).value.trim() });
+        } else if (act === 'om-remove') {
+          if (other.dataset.armed !== '1') { other.dataset.armed = '1'; other.textContent = 'Əminsiniz? Təsdiq üçün yenidən toxunun'; return; }
+          await api('DELETE', '/settings/omdb');
         } else if (act === 'ai-remove') {
           if (other.dataset.armed !== '1') { other.dataset.armed = '1'; other.textContent = 'Əminsiniz? Təsdiq üçün yenidən toxunun'; return; }
           await api('DELETE', '/settings/ai');
         }
         rerender();
       } catch (e) {
-        const err = document.getElementById('ai-err');
-        if (err && act === 'ai-save') err.textContent = errorText(e); else toast(errorText(e));
+        const err = document.getElementById(act.startsWith('om-') ? 'om-err' : 'ai-err');
+        if (err && (act === 'ai-save' || act === 'om-save')) err.textContent = errorText(e); else toast(errorText(e));
       }
     })();
     return true;

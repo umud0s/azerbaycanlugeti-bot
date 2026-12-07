@@ -4,11 +4,13 @@ import { formatAmount } from '../../src/money/amount.js';
 import { bakuDay, periodRange } from '../../src/money/dates.js';
 import { fmtDateTime, bakuToday } from './time.js';
 import { crudForm, withBlank, pillFor, sum } from './specs-common.js';
+import { toast } from './ui.js';
 import type { Spec, Field } from './types.js';
 
 const TASK_STATUS: Record<string, [string, '' | 'done' | 'wait' | 'late']> = {
   planned: ['Planlanıb', 'wait'], doing: ['Davam edir', ''], waiting: ['Gözləyir', 'wait'], done: ['Bitib', 'done'], late: ['Gecikib', 'late'],
 };
+const REPEAT_TEXT: Record<string, string> = { daily: 'hər gün', weekly: 'hər həftə', monthly: 'hər ay' };
 const isOverdue = (t: any): boolean => t.status !== 'done' && !!t.due_at && t.due_at < new Date().toISOString();
 const isLate = (t: any): boolean => t.status === 'late' || isOverdue(t);
 
@@ -21,7 +23,8 @@ const taskFields: Field[] = [
   { key: 'remind_before_min', label: 'Xatırlatma', kind: 'int', options: [], },
 ];
 // xatırlatma üçün select kimi göstərilir, dəyər tam ədəd kimi oxunur
-taskFields[5] = { key: 'remind_before_min', label: 'Xatırlatma', kind: 'ref', options: [['', 'Yoxdur'], ['0', 'Vaxtında'], ['60', '1 saat əvvəl'], ['1440', '1 gün əvvəl']] };
+taskFields.splice(5, 0, { key: 'repeat', label: 'Təkrar', kind: 'select', options: [['', 'Təkrarlanmır'], ['daily', 'Hər gün'], ['weekly', 'Hər həftə (eyni gün)'], ['monthly', 'Hər ay (eyni gün)']] });
+taskFields[6] = { key: 'remind_before_min', label: 'Xatırlatma', kind: 'ref', options: [['', 'Yoxdur'], ['0', 'Vaxtında'], ['60', '1 saat əvvəl'], ['1440', '1 gün əvvəl']] };
 
 const MEET_STATUS: Record<string, [string, '' | 'done' | 'wait' | 'late']> = { planned: ['Planlanıb', 'wait'], held: ['Keçirilib', 'done'], cancelled: ['Ləğv', ''] };
 const PROJ_STATUS: Record<string, [string, '' | 'done' | 'wait' | 'late']> = { active: ['Aktiv', ''], waiting: ['Gözləyir', 'wait'], done: ['Bitib', 'done'] };
@@ -51,7 +54,7 @@ export const workSpecs: Spec[] = [
       .filter((t) => chip === '' ? true : chip === 'done' ? t.status === 'done' : chip === 'late' ? t.status !== 'done' && isLate(t) : t.status !== 'done' && t.due_at && bakuDay(t.due_at) === bakuToday())
       .map((t) => ({
         item: t, title: t.title,
-        meta: [t.due_at ? fmtDateTime(t.due_at) : 'Tarixsiz', t.assignee && `Təyinat: ${t.assignee}`, t.form && `Forma: ${t.form}`].filter(Boolean).join(' · '),
+        meta: [t.due_at ? fmtDateTime(t.due_at) : 'Tarixsiz', t.assignee && `Təyinat: ${t.assignee}`, t.form && `Forma: ${t.form}`, t.repeat && `↻ ${REPEAT_TEXT[t.repeat]}`].filter(Boolean).join(' · '),
         pill: t.status !== 'done' && isLate(t) ? (['Gecikib', 'late'] as const) : pillFor(TASK_STATUS, t.status),
       })),
     form: crudForm('/tasks', taskFields, 'Yeni tapşırıq', 'Tapşırığı düzəlt'),
@@ -74,28 +77,48 @@ export const workSpecs: Spec[] = [
       meta: [m.at ? fmtDateTime(m.at) : 'Tarixsiz', m.with_whom && `Kiminlə: ${m.with_whom}`, m.place && m.place, m.status === 'held' && (m.result ? `Nəticə: ${m.result}` : 'Nəticə yazılmayıb')].filter(Boolean).join(' · '),
       pill: m.status === 'held' && !m.result ? (['Nəticə yoxdur', 'late'] as const) : pillFor(MEET_STATUS, m.status),
     })),
-    form: crudForm('/meetings', [
-      { key: 'topic', label: 'Mövzu', kind: 'text', required: true },
-      { key: 'at', label: 'Tarix və saat', kind: 'datetime' },
-      { key: 'with_whom', label: 'Kiminlə', kind: 'text' },
-      { key: 'place', label: 'Yer', kind: 'text' },
-      { key: 'status', label: 'Status', kind: 'select', options: selOpts(MEET_STATUS) },
-      { key: 'result', label: 'Nəticə', kind: 'text' },
-    ], 'Yeni görüş', 'Görüşü düzəlt'),
+    form: {
+      ...crudForm('/meetings', [
+        { key: 'topic', label: 'Mövzu', kind: 'text', required: true },
+        { key: 'at', label: 'Tarix və saat', kind: 'datetime' },
+        { key: 'duration_min', label: 'Müddət', kind: 'ref', options: [['30', '30 dəqiqə'], ['45', '45 dəqiqə'], ['60', '1 saat'], ['90', '1,5 saat'], ['120', '2 saat'], ['180', '3 saat']] },
+        { key: 'with_whom', label: 'Kiminlə', kind: 'text' },
+        { key: 'place', label: 'Yer', kind: 'text' },
+        { key: 'status', label: 'Status', kind: 'select', options: selOpts(MEET_STATUS) },
+        { key: 'result', label: 'Nəticə', kind: 'text' },
+      ], 'Yeni görüş', 'Görüşü düzəlt'),
+      initial: (item): Record<string, string> => ({ duration_min: String(item?.duration_min ?? 60) }),
+      submit: async (values, item) => {
+        const saved: any = item ? await api('PATCH', `/meetings/${item.id}`, values) : await api('POST', '/meetings', values);
+        if (saved.status === 'planned' && saved.at) {
+          const hits = await api<any[]>('GET', `/meetings/conflicts?at=${encodeURIComponent(saved.at)}&duration=${saved.duration_min}&exclude=${saved.id}`);
+          if (hits.length) setTimeout(() => toast(`Diqqət: bu vaxt başqa görüşlə üst-üstə düşür: ${hits.map((h: any) => h.topic).join(', ')}`), 700);
+        }
+      },
+    },
   },
   {
     id: 'layiheler', parent: 'is', title: 'Layihələr', addLabel: 'Yeni layihə',
     load: () => api<any[]>('GET', '/projects'),
     homeText: (d: any[]) => `${d.filter((p) => p.status === 'active').length} aktiv layihə`,
-    tiles: (d: any[]) => [
-      { k: 'Aktiv', v: String(d.filter((p) => p.status === 'active').length) },
-      { k: 'Gözləyən', v: String(d.filter((p) => p.status === 'waiting').length) },
-      { k: 'Bitmiş', v: String(d.filter((p) => p.status === 'done').length) },
-    ],
+    tiles: (d: any[]) => {
+      const inc = sum(d.map((p) => p.income_q)); const exp = sum(d.map((p) => p.expense_q));
+      return [
+        { k: 'Aktiv', v: String(d.filter((p) => p.status === 'active').length) },
+        { k: 'Gəlir', v: formatAmount(inc) },
+        { k: 'Mənfəət', v: `${inc - exp > 0 ? '+' : ''}${formatAmount(inc - exp)}`, alert: inc - exp < 0 },
+      ];
+    },
     chips: [{ id: '', label: 'Hamısı' }, { id: 'active', label: 'Aktiv' }, { id: 'waiting', label: 'Gözləyən' }, { id: 'done', label: 'Bitmiş' }],
     rows: (d: any[], chip) => d.filter((p) => !chip || p.status === chip).map((p) => ({
       item: p, title: p.name,
-      meta: [p.kind && `Növ: ${p.kind}`, p.due_date && `Son tarix: ${p.due_date}`, p.budget_q && `Büdcə: ${formatAmount(p.budget_q)}`].filter(Boolean).join(' · '),
+      meta: [
+        p.kind && `Növ: ${p.kind}`, p.due_date && `Son tarix: ${p.due_date}`,
+        (p.income_q || p.expense_q) ? `Gəlir ${formatAmount(p.income_q)} · Xərc ${formatAmount(p.expense_q)}` : null,
+        p.budget_q && `Büdcə: ${formatAmount(p.budget_q)}${p.expense_q > p.budget_q ? ' (aşılıb)' : ''}`,
+      ].filter(Boolean).join(' · '),
+      amount: (p.income_q || p.expense_q) ? `${p.profit_q > 0 ? '+' : ''}${formatAmount(p.profit_q)}` : undefined,
+      late: p.profit_q < 0 || (p.budget_q && p.expense_q > p.budget_q),
       pill: pillFor(PROJ_STATUS, p.status), bar: { pct: p.progress },
     })),
     form: crudForm('/projects', [
@@ -141,10 +164,13 @@ export const workSpecs: Spec[] = [
     chips: [{ id: '', label: 'Hamısı' }, { id: 'to_watch', label: 'Baxılacaq' }, { id: 'watched', label: 'Baxılıb' }],
     rows: (d: any[], chip) => d.filter((m) => !chip || m.status === chip).map((m) => ({
       item: m, title: m.title,
-      meta: [m.genre, m.year, m.runtime_min && `${m.runtime_min} dəq`, m.where_to_watch && `Harada: ${m.where_to_watch}`].filter(Boolean).join(' · '),
+      meta: [m.imdb_rating && `IMDb ${String(m.imdb_rating).replace('.', ',')}`, m.genre, m.year, m.runtime_min && `${m.runtime_min} dəq`, m.where_to_watch && `Harada: ${m.where_to_watch}`].filter(Boolean).join(' · '),
+      thumb: m.poster_url ?? undefined,
       pill: m.status === 'watched' && m.rating ? ([`Baxılıb · ${m.rating}/10`, 'done'] as const) : pillFor(MOVIE_STATUS, m.status),
     })),
-    form: crudForm('/movies', [
+    actions: (item: any) => [{ label: 'IMDb məlumatını yenilə', fields: [], run: async () => { await api('POST', `/movies/${item.id}/lookup`); } }],
+    form: {
+      ...crudForm('/movies', [
       { key: 'title', label: 'Film adı', kind: 'text', required: true },
       { key: 'genre', label: 'Janr', kind: 'text' },
       { key: 'year', label: 'İl', kind: 'int' },
@@ -154,6 +180,14 @@ export const workSpecs: Spec[] = [
       { key: 'status', label: 'Status', kind: 'select', options: selOpts(MOVIE_STATUS) },
       { key: 'rating', label: 'Qiymət, 1–10', kind: 'int' },
     ], 'Yeni film', 'Filmi düzəlt'),
+      /** Yeni film əlavə olunanda OMDb açarı varsa, IMDb reytinqi və afişa avtomatik gəlir. */
+      submit: async (values, item) => {
+        if (item) { await api('PATCH', `/movies/${item.id}`, values); return; }
+        const created = await api<any>('POST', '/movies', values);
+        const { connected } = await api<{ connected: boolean }>('GET', '/settings/omdb');
+        if (connected) { try { await api('POST', `/movies/${created.id}/lookup`); } catch { /* tapılmadısa film adı ilə qalır */ } }
+      },
+    },
   },
   {
     id: 'ev', parent: 'sexsi', title: 'Ev üçün fikirlər', addLabel: 'Yeni fikir',

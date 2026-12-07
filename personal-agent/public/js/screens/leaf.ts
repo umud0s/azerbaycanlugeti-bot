@@ -15,7 +15,9 @@ function rowHtml(r: RowView, i: number): string {
   ].join('');
   const bar = r.bar ? `<div class="bar${r.bar.over ? ' over' : ''}"><i style="width:${Math.min(100, Math.max(0, r.bar.pct))}%"></i></div>` : '';
   const attrs = r.item ? ` data-row="${i}" role="button" tabindex="0"` : '';
-  return `<div class="item"${attrs}><div class="l"><div class="t">${esc(r.title)}</div><div class="m num">${esc(r.meta)}</div>${bar}</div><div class="r">${right}</div></div>`;
+  if (r.head) return `<div class="dayhead"><span>${esc(r.title)}</span><span class="num">${esc(r.meta)}</span></div>`;
+  const thumb = r.thumb ? `<img class="thumb" src="${esc(r.thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer" width="46" height="68">` : '';
+  return `<div class="item"${attrs}>${thumb}<div class="l"><div class="t">${esc(r.title)}</div><div class="m num">${esc(r.meta)}</div>${bar}</div><div class="r">${right}</div></div>`;
 }
 
 export async function leafView(id: string, onChange: () => void): Promise<string> {
@@ -34,6 +36,7 @@ export async function leafView(id: string, onChange: () => void): Promise<string
   if (spec.chips) {
     h += `<div class="chips" style="margin-top:14px" role="group" aria-label="Süzgəc">${spec.chips.map((c) => `<button class="chip" data-chip="${esc(c.id)}" aria-pressed="${c.id === chip}">${esc(c.label)}</button>`).join('')}</div>`;
   }
+  if (spec.extra) h += `<div class="extra" style="margin-top:12px">${spec.extra(d, chip)}</div>`;
   h += '<div class="rows" style="margin-top:12px">';
   h += rows.length ? rows.map(rowHtml).join('') : '<div class="empty">Burada hələ heç nə yoxdur. İlk qeydi əlavə et.</div>';
   h += '</div>';

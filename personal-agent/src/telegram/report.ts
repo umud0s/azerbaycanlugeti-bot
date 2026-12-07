@@ -3,6 +3,7 @@ import { bakuDay, bakuMonth, addDays } from '../money/dates.js';
 import { formatAmount } from '../money/amount.js';
 import { accountBalance, monthSummary, budgetStatus, type Tx } from '../money/balances.js';
 import { bakuHm, owedNow } from './reminders.js';
+import { buildCalendar } from '../work/calendar.js';
 import { buildForecast } from '../finance/forecast.js';
 import { categoryLabel, payTypeLabel } from '../debts.js';
 
@@ -40,6 +41,12 @@ export function buildMorningReport(db: Db, now: Date): string {
   for (const h of health.filter((x) => bakuDay(x.at) === today)) plan.push(`${bakuHm(h.at)} · Sağlamlıq: ${h.title}`);
   if (plan.length) blocks.push(`Bu gün:\n${plan.map((p) => `• ${p}`).join('\n')}`);
 
+  const clash = buildCalendar(db, today, today).conflicts;
+  if (clash.length) {
+    const names = db.prepare(`SELECT id, topic FROM meetings WHERE id IN (${clash.flatMap((c) => [c.a, c.b]).map(() => '?').join(',')})`).all(...clash.flatMap((c) => [c.a, c.b])) as { id: number; topic: string }[];
+    const topic = (id: number) => names.find((n) => n.id === id)?.topic ?? '';
+    blocks.push(`Diqqət, bu gün görüşlər üst-üstə düşür:\n${clash.map((c) => `• ${topic(c.a)} və ${topic(c.b)}`).join('\n')}`);
+  }
   const late = tasks.filter((x) => bakuDay(x.due_at) < today);
   if (late.length) blocks.push(`Vaxtı keçmiş işlər:\n${late.map((t) => `• ${t.title} (${whenText(daysBetween(today, bakuDay(t.due_at)))})`).join('\n')}`);
 
