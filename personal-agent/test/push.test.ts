@@ -61,3 +61,13 @@ describe('telefon bildirişləri', () => {
     expect((await call('GET', '/api/push')).json().devices).toBe(0);
   });
 });
+
+describe('real web-push kitabxanası', () => {
+  it('vitest-dən kənar, adi Node-da yüklənir və VAPID açarı yaradır (server başlaya bilsin)', async () => {
+    const { execFileSync } = await import('node:child_process');
+    const out = execFileSync(process.execPath, ['--import', 'tsx', '-e',
+      "const { openDb, migrate } = await import('./src/db/index.ts'); const { makePushSender } = await import('./src/push/index.ts'); const db = openDb(':memory:'); migrate(db); console.log(makePushSender(db).publicKey.length);"],
+      { encoding: 'utf8', cwd: process.cwd() }).trim();
+    expect(Number(out)).toBeGreaterThan(40);
+  });
+});
