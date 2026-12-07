@@ -66,6 +66,9 @@ describe('SMS oxuma', () => {
     const p = parseBankSms('Hesabiniza 1500.00 AZN medaxil olundu. Balans: 1700.00 AZN');
     expect(p).toMatchObject({ kind: 'income', amount_q: 150000 });
   });
+  it('təsdiq kodu mesajını əməliyyat saymır', () => {
+    expect(parseBankSms('Odenis 25.00 AZN BOLT. Tesdiq kodu: 4821')).toBeNull();
+  });
   it('əlaqəsiz mətni rədd edir', () => {
     expect(parseBankSms('Salam, bu gün görüşək')).toBeNull();
     expect(parseBankSms('Balans: 450.00 AZN')).toBeNull();

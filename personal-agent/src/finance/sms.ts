@@ -8,6 +8,7 @@ const NUM = String.raw`(\d{1,3}(?:[ .]\d{3})*(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})
 const AMT = new RegExp(String.raw`${NUM}\s*(?:AZN|₼|man\.?|manat)`, 'gi');
 const EXPENSE = /(odenis|ödəniş|xerc|xərc|çıxarış|cixaris|nagd|nağd|alis-veris|alış-veriş|purchase|payment|debit|withdraw|\bpos\b|\batm\b|silindi|ödənildi|odenildi|\bmedaxil olmadi)/i;
 const INCOME = /(medaxil|mədaxil|daxil oldu|köçürmə alındı|kocurme alindi|credit|deposit|maaş|maas|refund|geri qaytar)/i;
+const OTP = /\b(otp|kod|kodu|code|şifrə|sifre|parol|3d\s*secure|təsdiq|tesdiq)\b/i;
 const BALANCE = /(qaliq|qalıq|balans|balance|available)/i;
 
 function toQ(raw: string): number | null {
@@ -24,6 +25,8 @@ function toQ(raw: string): number | null {
 export function parseBankSms(text: string): ParsedSms | null {
   const t = text.trim();
   if (!t || t.length > 400) return null;
+  // birdəfəlik təsdiq kodu (OTP) mesajları əməliyyat deyil
+  if (OTP.test(t)) return null;
   const hits: { q: number; idx: number; before: string }[] = [];
   for (const m of t.matchAll(AMT)) {
     const q = toQ(m[1]);
