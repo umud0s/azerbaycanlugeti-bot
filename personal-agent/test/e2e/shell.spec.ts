@@ -33,16 +33,16 @@ describe('app shell', () => {
     expect(overflow).toBeLessThanOrEqual(0);
     await page.close();
   });
-  it('Maliyyə has nine sub cards laid out in two columns', async () => {
+  it('Maliyyə has twelve sub cards laid out in two columns', async () => {
     const { page } = await newPhone(browser);
     await login(page, srv.url);
     await page.click('[data-go="maliyye"]');
     await page.waitForSelector('.card2');
-    expect(await page.$$eval('.card2', (e) => e.length)).toBe(9);
+    expect(await page.$$eval('.card2', (e) => e.length)).toBe(12);
     const lefts = await page.$$eval('.card2', (els) => els.map((e) => Math.round(e.getBoundingClientRect().left)));
     expect(new Set(lefts).size).toBe(2);
-    const last = await page.$$eval('.card2', (els) => { const r = els[8].getBoundingClientRect(); return r.width; });
-    expect(last).toBeGreaterThan(300);
+    const last = await page.$$eval('.card2', (els) => { const r = els[11].getBoundingClientRect(); return r.width; });
+    expect(last).toBeGreaterThan(140);
     await page.close();
   });
   it('colors are emerald and ivory', async () => {

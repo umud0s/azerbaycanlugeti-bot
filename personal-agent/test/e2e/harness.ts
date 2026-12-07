@@ -7,6 +7,7 @@ import { buildApp } from '../../src/app.js';
 import { openDb, migrate } from '../../src/db/index.js';
 import { hashPassword } from '../../src/auth.js';
 import type { TgFactory } from '../../src/routes/settings.js';
+import type { AiFactory } from '../../src/ai/anthropic.js';
 
 function loadPlaywright(): typeof import('playwright') {
   try {
@@ -19,12 +20,12 @@ function loadPlaywright(): typeof import('playwright') {
 
 export const PASSWORD = 'e2e-parol-123';
 
-export async function startServer(telegram?: TgFactory) {
+export async function startServer(telegram?: TgFactory, ai?: AiFactory) {
   execSync('node scripts/build-web.mjs', { stdio: 'ignore' });
   const config = loadConfig({ SESSION_SECRET: 's'.repeat(32), OWNER_PASSWORD_HASH: await hashPassword(PASSWORD) });
   const db = openDb(':memory:');
   migrate(db);
-  const app = buildApp({ config, db, telegram });
+  const app = buildApp({ config, db, telegram, ai });
   const url = await app.listen({ port: 0, host: '127.0.0.1' });
   return { app, db, url, close: async () => { (app.server as unknown as { closeAllConnections?: () => void }).closeAllConnections?.(); await app.close(); } };
 }

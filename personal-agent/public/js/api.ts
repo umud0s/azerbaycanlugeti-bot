@@ -53,6 +53,10 @@ const MESSAGES: Record<string, string> = {
   END_BEFORE_DUE: 'Son ödəniş tarixi növbəti ödənişdən əvvəl ola bilməz.',
   BAD_TOKEN: 'Token düzgün deyil. BotFather-in verdiyi tokeni tam kopyalayın.',
   NOT_LINKED: 'Telegram hələ bağlanmayıb.',
+  NO_AI_KEY: 'Qəbz oxumaq üçün əvvəlcə Ayarlar bölməsində Anthropic açarını yazın.',
+  BAD_AI_KEY: 'Anthropic açarı düzgün deyil.',
+  SCAN_FAILED: 'Qəbz oxunmadı. Şəkil aydın deyilsə, daha yaxından və işıqlı çəkin.',
+  NOT_RECOGNIZED: 'SMS tanınmadı.',
   SEND_FAILED: 'Telegram mesajı göndərə bilmədi. Bir az sonra yenidən yoxlayın.',
 };
 export function errorText(e: unknown): string {

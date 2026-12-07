@@ -3,6 +3,7 @@ import { bakuDay, bakuMonth, addDays } from '../money/dates.js';
 import { formatAmount } from '../money/amount.js';
 import { accountBalance, monthSummary, budgetStatus, type Tx } from '../money/balances.js';
 import { bakuHm, owedNow } from './reminders.js';
+import { buildForecast } from '../finance/forecast.js';
 import { categoryLabel, payTypeLabel } from '../debts.js';
 
 const WEEKDAYS = ['Bazar', 'Bazar ertəsi', 'Çərşənbə axşamı', 'Çərşənbə', 'Cümə axşamı', 'Cümə', 'Şənbə'];
@@ -71,6 +72,8 @@ export function buildMorningReport(db: Db, now: Date): string {
       if (st.over) fin.push(`Büdcə aşılıb: ${b.name} (${formatAmount(spent)} / ${formatAmount(b.limit_q)})`);
       else if (st.pct >= 80) fin.push(`Büdcə dolmaq üzrədir: ${b.name} (${st.pct}%)`);
     }
+    const fc = buildForecast(db, now, 30);
+    if (fc.first_negative) fin.push(`Diqqət: ${dayLabel(fc.first_negative)} tarixində hesablarda vəsait çatmaya bilər`);
     blocks.push(`Maliyyə:\n${fin.map((f) => `• ${f}`).join('\n')}`);
   }
 

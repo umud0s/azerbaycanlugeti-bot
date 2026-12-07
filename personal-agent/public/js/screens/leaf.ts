@@ -56,13 +56,13 @@ function openAction(a: ActionDef, item: any | undefined): void {
   });
 }
 
-function openForm(item?: any): void {
+function openForm(item?: any, preset?: Record<string, string>): void {
   if (!state?.spec.form) return;
   const { spec, d } = state;
   const f = spec.form!;
   openSheet({
     title: f.title(item), fields: f.fields, d,
-    values: { ...itemToInputs(f.fields, item), ...(f.initial ? f.initial(item, d) : {}) },
+    values: { ...itemToInputs(f.fields, item), ...(f.initial ? f.initial(item, d) : {}), ...(preset ?? {}) },
     onSubmit: async (raw) => { await f.submit(convertValues(f.fields, raw, item ? 'update' : 'create'), item, d); await done('Yadda saxlanıldı'); },
     onDelete: item && f.remove ? async () => { await f.remove!(item); await done('Silindi'); } : undefined,
     extra: item && spec.actions ? spec.actions(item, d).map((a) => ({ label: a.label, run: () => { closeSheet(); openAction(a, item); } })) : undefined,
@@ -75,7 +75,9 @@ export function handleLeafClick(el: HTMLElement): boolean {
   if (row) { const r = state.rows[Number(row.dataset.row)]; if (r?.item) openForm(r.item); return true; }
   if (el.closest('[data-add]')) { openForm(); return true; }
   const top = el.closest<HTMLElement>('[data-top]');
-  if (top) { const a = state.spec.topActions![Number(top.dataset.top)]; if (a.fields.length) openAction(a, undefined); else void a.run({}, undefined, state.d).then(() => done('Hazırdır')).catch((e) => toast(errorText(e))); return true; }
+  if (top) { const a = state.spec.topActions![Number(top.dataset.top)];
+    if (a.prefill) { void a.prefill(state.d).then((v) => { if (v) openForm(undefined, v); }).catch((e) => toast(errorText(e))); return true; }
+    if (a.fields.length) openAction(a, undefined); else void a.run({}, undefined, state.d).then(() => done('Hazırdır')).catch((e) => toast(errorText(e))); return true; }
   const chip = el.closest<HTMLElement>('[data-chip]');
   if (chip) { state.chip = chip.dataset.chip!; rerender(); return true; }
   return false;

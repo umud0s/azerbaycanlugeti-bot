@@ -3,6 +3,7 @@ import { api } from './api.js';
 import { formatAmount } from '../../src/money/amount.js';
 import { bakuDay } from '../../src/money/dates.js';
 import { fmtDateTime, fmtDay, bakuToday, bakuNowLocal, isoToBakuLocal as bakuLocal, qToInput } from './time.js';
+import { scanReceiptToForm } from './receipt.js';
 import { crudForm, pillFor, sum, withBlank } from './specs-common.js';
 import { DEBT_CATEGORIES, DEBT_CATEGORY_LABELS, PAY_TYPES, PAY_TYPE_LABELS, categoryLabel, payTypeLabel } from '../../src/debts.js';
 import type { ActionDef, Field, Opt, Spec } from './types.js';
@@ -52,6 +53,7 @@ function txSpec(kind: 'income' | 'expense'): Spec {
       ];
     },
     chips: undefined,
+    topActions: income ? undefined : [{ label: 'Qəbz şəkli', fields: [], run: async () => {}, prefill: (d) => scanReceiptToForm(d) }],
     rows: (d, chip) => d.txs.filter((t: any) => !chip || String(t.category_id) === chip || (chip === 'expected' && t.status === 'expected')).map((t: any) => ({
       item: t, title: t.note || t.category_name || (income ? 'Gəlir' : 'Xərc'),
       meta: [fmtDateTime(t.at), t.category_name, accName(d, t.account_id)].filter(Boolean).join(' · '),

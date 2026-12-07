@@ -7,8 +7,10 @@ import { registerAuth } from './auth.js';
 import { registerResources } from './routes/resources.js';
 import { registerFinance } from './routes/finance.js';
 import { registerSettings, type TgFactory } from './routes/settings.js';
+import { registerSmart } from './routes/smart.js';
+import type { AiFactory } from './ai/anthropic.js';
 
-export type Deps = { config: Config; db: Db; telegram?: TgFactory };
+export type Deps = { config: Config; db: Db; telegram?: TgFactory; ai?: AiFactory; now?: () => Date };
 
 export function buildApp(deps: Deps): FastifyInstance {
   const app = Fastify({ logger: false, trustProxy: true });
@@ -16,6 +18,7 @@ export function buildApp(deps: Deps): FastifyInstance {
   registerResources(app, deps.db);
   registerFinance(app, deps.db);
   registerSettings(app, deps.db, deps.telegram);
+  registerSmart(app, deps.db, { ai: deps.ai, now: deps.now });
   app.get('/api/health', async () => ({ ok: true }));
   if (fs.existsSync(deps.config.publicDir)) {
     app.register(fastifyStatic, { root: deps.config.publicDir });

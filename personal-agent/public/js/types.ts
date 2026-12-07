@@ -29,6 +29,8 @@ export type ActionDef = {
   fields: Field[];
   initial?: (item: any | undefined, d: any) => Record<string, string>;
   run: (values: Values, item: any | undefined, d: any) => Promise<void>;
+  /** Verilsə, düymə forma açmır: bu funksiya dəyərləri hazırlayır və Yeni qeyd forması onlarla açılır (qəbz oxuma). Null: ləğv. */
+  prefill?: (d: any) => Promise<Record<string, string> | null>;
 };
 export type Spec = {
   id: string;

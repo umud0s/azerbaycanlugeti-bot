@@ -1,8 +1,10 @@
 import type { Db } from '../db/index.js';
-import { bakuDay } from '../money/dates.js';
+import { bakuDay, bakuMonth } from '../money/dates.js';
 import { makeTelegramClient, type TgClient } from './client.js';
 import { dueReminders, markSent } from './reminders.js';
 import { buildMorningReport } from './report.js';
+import { monthlyInsights, insightsText } from '../finance/insights.js';
+import { addMonths } from '../money/dates.js';
 import { pollOnce } from './bot.js';
 import { getSetting, setSetting, TG } from './store.js';
 
@@ -27,6 +29,15 @@ export async function runTick(db: Db, client: TgClient, now: Date): Promise<void
   const mins = bakuMinutes(now);
   if (getSetting(db, TG.reportDay) !== today && mins >= REPORT_FROM_MIN && mins < REPORT_UNTIL_MIN) {
     try { await client.sendMessage(chatId, buildMorningReport(db, now)); setSetting(db, TG.reportDay, today); } catch (e) { console.error('Hesabat göndərilmədi:', (e as Error).message); }
+  }
+  // Ayın 1-də (09:00-dan sonra) keçən ayın xülasəsi
+  const insightKey = 'tg_insight_month';
+  const month = bakuMonth(now.toISOString());
+  if (today.endsWith('-01') && mins >= 9 * 60 && mins < REPORT_UNTIL_MIN && getSetting(db, insightKey) !== month) {
+    try {
+      await client.sendMessage(chatId, insightsText(monthlyInsights(db, addMonths(month, -1))));
+      setSetting(db, insightKey, month);
+    } catch (e) { console.error('Aylıq xülasə göndərilmədi:', (e as Error).message); }
   }
 }
 
