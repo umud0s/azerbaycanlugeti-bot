@@ -1,15 +1,25 @@
 import { api, errorText } from '../api.js';
 import { esc, toast, ICON_BACK } from '../ui.js';
 import { soundOn, setSound } from '../sound.js';
+import { pushState, enablePush, disablePush } from '../push.js';
 
 type TgStatus = { connected: boolean; bot_username: string | null; linked: boolean; pair_code: string | null };
 
-type SmsInfo = { token: string };
 type AiInfo = { connected: boolean; masked: string | null };
 
 export async function settingsView(): Promise<string> {
-  const [s, sms, ai] = await Promise.all([api<TgStatus>('GET', '/settings/telegram'), api<SmsInfo>('GET', '/settings/sms'), api<AiInfo>('GET', '/settings/ai')]);
-  const smsUrl = `${location.origin}/api/ingest/sms?token=${sms.token}`;
+  const [s, ai] = await Promise.all([api<TgStatus>('GET', '/settings/telegram'), api<AiInfo>('GET', '/settings/ai')]);
+  const ps = await pushState();
+  const pushHtml = ps === 'unsupported'
+    ? `<div class="panel"><h2>Telefon bildirişləri</h2><p>Bu brauzer bildirişləri dəstəkləmir. Tətbiqi Chrome-da açıb «Ana ekrana əlavə et» ilə quraşdırın.</p></div>`
+    : ps === 'denied'
+      ? `<div class="panel"><h2>Telefon bildirişləri</h2><p>Bildirişlər bu sayt üçün bloklanıb. Chrome → ünvan çubuğunun solundakı işarə → İcazələr → Bildirişlər → İcazə ver.</p></div>`
+      : ps === 'on'
+        ? `<div class="panel"><h2>Telefon bildirişləri açıqdır</h2><p>Vaxtı çatan iş, görüş, ödəniş xatırlatmaları və hər səhər hesabat bu telefona gələcək. Telegram lazım deyil.</p>
+          <div class="btns"><button class="btn main" data-act="push-test">Test bildirişi göndər</button></div>
+          <div class="btns"><button class="btn danger" data-act="push-off">Söndür</button></div></div>`
+        : `<div class="panel"><h2>Telefon bildirişləri</h2><p>Vaxtı çatan iş, görüş və ödənişlər, həmçinin hər səhər 08:30-da gündəlik hesabat bu telefona bildiriş kimi gəlsin. Telegram lazım deyil.</p>
+          <div class="btns"><button class="btn main" data-act="push-on">Bildirişləri aç</button></div></div>`;
   const aiHtml = ai.connected
     ? `<div class="panel"><h2>Qəbz oxuma aktivdir</h2><p>Anthropic açarı: <b class="num">${esc(ai.masked ?? '')}</b>. Xərclər bölməsində «Qəbz şəkli» düyməsi ilə qəbzin şəklini çəkin, məbləğ və mağaza avtomatik doldurulsun.</p>
       <div class="btns"><button class="btn danger" data-act="ai-remove">Açarı sil</button></div></div>`
@@ -17,12 +27,6 @@ export async function settingsView(): Promise<string> {
       <div class="field"><label for="ai-key">Anthropic açarı</label><input id="ai-key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sk-ant-..."></div>
       <div class="err" id="ai-err" role="alert"></div>
       <div class="btns"><button class="btn main" data-act="ai-save">Yadda saxla</button></div></div>`;
-  const smsHtml = `<div class="panel"><h2>Bank SMS-ləri</h2>
-      <p>Kart xərcləri SMS gələn kimi avtomatik yazılsın. Telefonda avtomatlaşdırma qurun (iPhone: Qısayollar → Avtomatlaşdırma → Mesaj; Android: MacroDroid və ya Tasker) və bankdan gələn mesajın mətnini aşağıdakı ünvana POST göndərin:</p>
-      <div class="field"><label for="sms-url">Ünvan</label><input id="sms-url" readonly value="${esc(smsUrl)}"></div>
-      <p>Bu ünvanı heç kimlə bölüşməyin. İtirsəniz, yenisini yaradın. SMS-i birbaşa Telegram botuna da göndərə bilərsiniz.</p>
-      <div class="btns"><button class="btn main" data-act="sms-copy">Ünvanı kopyala</button></div>
-      <div class="btns"><button class="btn alt" data-act="sms-regen">Yeni ünvan yarat</button></div></div>`;
   let body: string;
   if (!s.connected) {
     body = `<div class="panel"><h2>Telegram bildirişləri</h2>
@@ -50,8 +54,8 @@ export async function settingsView(): Promise<string> {
     <div class="panel" style="margin-top:14px"><h2>Səs effektləri</h2>
       <p>Düymələrə toxunanda, yadda saxlayanda, siləndə və xəta olanda səs çıxır. Telefonun zəng səsi sönülüdürsə, səslər eşidilməz.</p>
       <div class="btns"><button class="btn ${soundOn() ? 'main' : 'alt'}" data-act="snd-toggle" aria-pressed="${soundOn()}">${soundOn() ? 'Səs açıqdır' : 'Səs bağlıdır'}</button></div></div>
+    <div style="margin-top:14px">${pushHtml}</div>
     <div style="margin-top:14px">${body}</div>
-    <div style="margin-top:14px">${smsHtml}</div>
     <div style="margin-top:14px;margin-bottom:24px">${aiHtml}</div></div>`;
 }
 
@@ -59,20 +63,25 @@ export async function settingsView(): Promise<string> {
 export function handleSettingsClick(el: HTMLElement, rerender: () => void): boolean {
   const snd = el.closest<HTMLElement>('[data-act="snd-toggle"]');
   if (snd) { setSound(!soundOn()); rerender(); return true; }
-  const other = el.closest<HTMLElement>('[data-act^="sms-"],[data-act^="ai-"]');
+  const pu = el.closest<HTMLElement>('[data-act^="push-"]');
+  if (pu) {
+    const act = pu.dataset.act!;
+    void (async () => {
+      try {
+        if (act === 'push-on') await enablePush();
+        else if (act === 'push-off') await disablePush();
+        else { await api('POST', '/push/test'); toast('Test bildirişi göndərildi.'); return; }
+        rerender();
+      } catch (e) { toast(errorText(e)); }
+    })();
+    return true;
+  }
+  const other = el.closest<HTMLElement>('[data-act^="ai-"]');
   if (other) {
     const act = other.dataset.act!;
     void (async () => {
       try {
-        if (act === 'sms-copy') {
-          const url = (document.getElementById('sms-url') as HTMLInputElement).value;
-          try { await navigator.clipboard.writeText(url); toast('Ünvan kopyalandı.'); } catch { (document.getElementById('sms-url') as HTMLInputElement).select(); toast('Ünvanı seçib kopyalayın.'); }
-          return;
-        }
-        if (act === 'sms-regen') {
-          if (other.dataset.armed !== '1') { other.dataset.armed = '1'; other.textContent = 'Köhnə ünvan işləməyəcək. Təsdiq üçün yenidən toxunun'; return; }
-          await api('POST', '/settings/sms/regenerate');
-        } else if (act === 'ai-save') {
+        if (act === 'ai-save') {
           await api('PUT', '/settings/ai', { key: (document.getElementById('ai-key') as HTMLInputElement).value.trim() });
         } else if (act === 'ai-remove') {
           if (other.dataset.armed !== '1') { other.dataset.armed = '1'; other.textContent = 'Əminsiniz? Təsdiq üçün yenidən toxunun'; return; }

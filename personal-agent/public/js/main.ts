@@ -7,6 +7,9 @@ import { leafView, handleLeafClick } from './screens/leaf.js';
 import { settingsView, handleSettingsClick } from './screens/settings.js';
 import { closeSheet, esc, toast } from './ui.js';
 import { play, unlockAudio } from './sound.js';
+import { registerWorker } from './push.js';
+
+void registerWorker();
 
 const app = document.getElementById('app')!;
 let renderToken = 0;

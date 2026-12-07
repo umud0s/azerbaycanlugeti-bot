@@ -2,7 +2,6 @@ import crypto from 'node:crypto';
 import type { Db } from '../db/index.js';
 import { parseAmount, formatAmount } from '../money/amount.js';
 import { buildMorningReport } from './report.js';
-import { ingestSms, undoLastSms } from '../finance/sms.js';
 import { buildForecast } from '../finance/forecast.js';
 import { monthlyInsights, insightsText } from '../finance/insights.js';
 import { bakuMonth } from '../money/dates.js';
@@ -23,7 +22,6 @@ const lower = (s: string): string => s.toLocaleLowerCase('az');
 const HELP = [
   'Mən Bayquşam, sizin şəxsi köməkçiniz. Bacardıqlarım:',
   '• «35 taksi» yazın: 35 ₼ xərc kimi qeyd olunur.',
-  '• Bank SMS-ini bura göndərin: məbləğ avtomatik yazılır. Səhv yazılıbsa /geri deyin.',
   '• /hesabat: bugünkü hesabat. /proqnoz: növbəti 30 günün pul axını. /analiz: bu ayın xülasəsi.',
   '• Vaxtı çatan iş, görüş və ödənişləri özüm xatırladıram. Səhər hesabatı hər gün 08:30-da gəlir.',
 ].join('\n');
@@ -72,7 +70,6 @@ export async function handleMessage(db: Db, client: TgClient, msg: { chat: { id:
 
   if (/^\/(start|help|kömək|komek)(@\w+)?$/i.test(text)) { await client.sendMessage(chatId, HELP); return; }
   if (/^\/(hesabat|bugun|bu_gun)(@\w+)?$/i.test(text)) { await client.sendMessage(chatId, buildMorningReport(db, now)); return; }
-  if (/^\/geri(@\w+)?$/i.test(text)) { await client.sendMessage(chatId, undoLastSms(db) ? 'Son SMS əməliyyatı silindi.' : 'Silinəcək SMS əməliyyatı yoxdur.'); return; }
   if (/^\/proqnoz(@\w+)?$/i.test(text)) {
     const f = buildForecast(db, now, 30);
     const lines = [`Bu gün hesablarda ${formatAmount(f.balance_q)} var.`, `30 gün sonra təxminən ${formatAmount(f.end_balance_q)} qalacaq. Ən aşağı nöqtə: ${formatAmount(f.lowest.balance_q)} (${f.lowest.date}).`];
@@ -80,12 +77,6 @@ export async function handleMessage(db: Db, client: TgClient, msg: { chat: { id:
     await client.sendMessage(chatId, lines.join('\n')); return;
   }
   if (/^\/analiz(@\w+)?$/i.test(text)) { await client.sendMessage(chatId, insightsText(monthlyInsights(db, bakuMonth(now.toISOString())))); return; }
-  const sms = ingestSms(db, text, now);
-  if (sms) {
-    if (sms.duplicate) { await client.sendMessage(chatId, 'Bu SMS artıq yazılıb.'); return; }
-    await client.sendMessage(chatId, `SMS-dən yazıldı: ${formatAmount(sms.amount_q)} · ${sms.kind === 'income' ? 'gəlir' : 'xərc'}${sms.merchant ? ' · ' + sms.merchant : ''}. Səhvdirsə /geri yazın.`);
-    return;
-  }
   const reply = quickExpense(db, text, now);
   await client.sendMessage(chatId, reply ?? `Bunu başa düşmədim.\n\n${HELP}`);
 }

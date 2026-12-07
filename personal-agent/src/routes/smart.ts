@@ -1,17 +1,15 @@
-import crypto from 'node:crypto';
 import { z } from 'zod';
 import type { FastifyInstance } from 'fastify';
 import type { Db } from '../db/index.js';
 import { buildForecast } from '../finance/forecast.js';
 import { monthlyInsights, insightsText } from '../finance/insights.js';
 import { planDebts, type PlanDebt } from '../finance/debtplan.js';
-import { ingestSms } from '../finance/sms.js';
 import { makeAnthropicClient, type AiFactory } from '../ai/anthropic.js';
 import { getSetting, setSetting, delSetting } from '../telegram/store.js';
 import { bakuMonth, bakuDay } from '../money/dates.js';
 import { parseAmount } from '../money/amount.js';
 
-export const SMART = { aiKey: 'ai_key', smsToken: 'sms_token', smsAccount: 'sms_account_id', planExtra: 'plan_extra_q', planMethod: 'plan_method' } as const;
+export const SMART = { aiKey: 'ai_key', planExtra: 'plan_extra_q', planMethod: 'plan_method' } as const;
 
 /** Qalan borc və aylıq minimum ödəniş; faizsiz və ya aylıq ödənişi olmayan öhdəliklər planda yoxdur. */
 export function planInputs(db: Db, now: Date): PlanDebt[] {
@@ -36,17 +34,6 @@ export function planInputs(db: Db, now: Date): PlanDebt[] {
     out.push({ id: r.id, person: r.person, remaining_q, rate_pct: r.rate_pct, min_q });
   }
   return out;
-}
-
-export function smsToken(db: Db): string {
-  let t = getSetting(db, SMART.smsToken);
-  if (!t) { t = crypto.randomBytes(24).toString('hex'); setSetting(db, SMART.smsToken, t); }
-  return t;
-}
-
-function safeEq(a: string, b: string): boolean {
-  const x = Buffer.from(a), y = Buffer.from(b);
-  return x.length === y.length && crypto.timingSafeEqual(x, y);
 }
 
 const mask = (k: string) => `${k.slice(0, 7)}…${k.slice(-4)}`;
@@ -86,26 +73,6 @@ export function registerSmart(app: FastifyInstance, db: Db, opts: { ai?: AiFacto
       else { try { setSetting(db, SMART.planExtra, String(parseAmount(raw))); } catch { return reply.code(400).send({ error: 'VALIDATION' }); } }
     }
     return planSettings();
-  });
-
-  // --- bank SMS qəbulu (telefon avtomatlaşdırması): ayrıca token ilə qorunur, sessiya kukisi tələb olunmur
-  app.post('/api/ingest/sms', async (req, reply) => {
-    const auth = String(req.headers.authorization ?? '').replace(/^Bearer\s+/i, '') || String((req.query as { token?: string }).token ?? '');
-    if (!auth || !safeEq(auth, smsToken(db))) return reply.code(401).send({ error: 'UNAUTHORIZED' });
-    const body = req.body as unknown;
-    const text = typeof body === 'string' ? body : typeof (body as { text?: unknown })?.text === 'string' ? (body as { text: string }).text : '';
-    const r = ingestSms(db, text, now());
-    if (!r) return reply.code(422).send({ error: 'NOT_RECOGNIZED' });
-    return r;
-  });
-  app.addContentTypeParser('text/plain', { parseAs: 'string' }, (_r, body, done) => done(null, body));
-  app.get('/api/settings/sms', async () => ({
-    token: smsToken(db),
-    account_id: Number(getSetting(db, SMART.smsAccount) ?? 0) || null,
-  }));
-  app.post('/api/settings/sms/regenerate', async () => {
-    delSetting(db, SMART.smsToken);
-    return { token: smsToken(db) };
   });
 
   // --- Anthropic açarı və qəbz oxuma

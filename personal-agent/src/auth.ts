@@ -25,7 +25,7 @@ const COOKIE = 'sid';
 const SESSION_MS = 365 * 24 * 3600 * 1000;
 const MAX_FAILS = 5;
 const LOCK_MS = 15 * 60 * 1000;
-const PUBLIC = new Set(['/api/health', '/api/login', '/api/ingest/sms']);
+const PUBLIC = new Set(['/api/health', '/api/login']);
 
 function sign(secret: string, payload: string): string {
   return crypto.createHmac('sha256', secret).update(payload).digest('hex');

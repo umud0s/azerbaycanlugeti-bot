@@ -4,7 +4,6 @@ import { openDb, migrate } from '../src/db/index.js';
 import { buildForecast } from '../src/finance/forecast.js';
 import { planDebts } from '../src/finance/debtplan.js';
 import { monthlyInsights } from '../src/finance/insights.js';
-import { parseBankSms, ingestSms, undoLastSms } from '../src/finance/sms.js';
 
 function mem() { const db = openDb(':memory:'); migrate(db); return db; }
 const NOW = new Date('2026-12-07T08:00:00Z');
@@ -54,35 +53,6 @@ describe('borc planı', () => {
   it('minimum faizi ödəməyəndə bitməyən kimi qeyd edir', () => {
     const r = planDebts([{ id: 1, person: 'X', remaining_q: 1000000, rate_pct: 36, min_q: 1000 }], 0, 'avalanche');
     expect(r.baseline_months).toBeNull();
-  });
-});
-
-describe('SMS oxuma', () => {
-  it('xərc', () => {
-    const p = parseBankSms('Kart *1234 ödəniş 12.50 AZN BRAVO. Qaliq: 450.00 AZN');
-    expect(p).toMatchObject({ kind: 'expense', amount_q: 1250 });
-  });
-  it('mədaxil', () => {
-    const p = parseBankSms('Hesabiniza 1500.00 AZN medaxil olundu. Balans: 1700.00 AZN');
-    expect(p).toMatchObject({ kind: 'income', amount_q: 150000 });
-  });
-  it('təsdiq kodu mesajını əməliyyat saymır', () => {
-    expect(parseBankSms('Odenis 25.00 AZN BOLT. Tesdiq kodu: 4821')).toBeNull();
-  });
-  it('əlaqəsiz mətni rədd edir', () => {
-    expect(parseBankSms('Salam, bu gün görüşək')).toBeNull();
-    expect(parseBankSms('Balans: 450.00 AZN')).toBeNull();
-  });
-  it('yazır, təkrarı keçir, geri alır', () => {
-    const db = mem();
-    db.prepare("INSERT INTO accounts (name) VALUES ('Kart')").run();
-    const sms = 'Kart *1234 odenis 12.50 AZN BRAVO';
-    const a = ingestSms(db, sms, NOW);
-    expect(a && 'id' in a).toBe(true);
-    expect(ingestSms(db, sms, new Date(NOW.getTime() + 30_000))).toEqual({ duplicate: true });
-    expect((db.prepare('SELECT COUNT(*) c FROM transactions').get() as { c: number }).c).toBe(1);
-    expect(undoLastSms(db)).toBe(true);
-    expect((db.prepare('SELECT COUNT(*) c FROM transactions').get() as { c: number }).c).toBe(0);
   });
 });
 

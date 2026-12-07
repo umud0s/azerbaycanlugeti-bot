@@ -36,12 +36,11 @@ describe('ağıllı maliyyə', () => {
     await page.close();
   });
 
-  it('Ayarlarda SMS ünvanı görünür, qəbz açarı saxlanılır', async () => {
+  it('Ayarlarda qəbz açarı saxlanılır', async () => {
     const { page, errors } = await newPhone(browser);
     await login(page, srv.url);
     await page.click('[data-go="ayarlar"]');
-    await page.waitForSelector('#sms-url');
-    expect(await page.inputValue('#sms-url')).toContain('/api/ingest/sms?token=');
+    await page.waitForSelector('#ai-key');
     await page.fill('#ai-key', 'yanlis');
     await page.click('[data-act="ai-save"]');
     await page.waitForFunction(() => document.querySelector('#ai-err')?.textContent?.includes('düzgün deyil'));

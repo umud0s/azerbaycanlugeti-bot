@@ -16,24 +16,6 @@ async function setup(ai?: AiClient) {
   return { app, db, call };
 }
 
-describe('SMS qəbul endpointi', () => {
-  it('tokensiz və yanlış tokenlə 401, düzgün tokenlə yazır', async () => {
-    const { app, db, call } = await setup();
-    db.prepare("INSERT INTO accounts (name) VALUES ('Kart')").run();
-    expect((await app.inject({ method: 'POST', url: '/api/ingest/sms', payload: { text: 'x' } })).statusCode).toBe(401);
-    expect((await app.inject({ method: 'POST', url: '/api/ingest/sms?token=yanlis', payload: { text: 'x' } })).statusCode).toBe(401);
-    const { token } = (await call('GET', '/api/settings/sms')).json();
-    const ok = await app.inject({ method: 'POST', url: '/api/ingest/sms', headers: { authorization: `Bearer ${token}`, 'content-type': 'text/plain' }, payload: 'Kart *1 odenis 7.30 AZN Bolt' });
-    expect(ok.statusCode).toBe(200);
-    expect(ok.json().amount_q).toBe(730);
-    const bad = await app.inject({ method: 'POST', url: `/api/ingest/sms?token=${token}`, payload: { text: 'salam' } });
-    expect(bad.statusCode).toBe(422);
-    const t2 = (await call('POST', '/api/settings/sms/regenerate')).json().token;
-    expect(t2).not.toBe(token);
-    expect((await app.inject({ method: 'POST', url: `/api/ingest/sms?token=${token}`, payload: { text: 'x' } })).statusCode).toBe(401);
-  });
-});
-
 describe('qəbz oxuma', () => {
   const fake: AiClient = { async scanReceipt() { return { amount_q: 4575, merchant: 'Bravo', date: '2026-12-06', category: 'Ərzaq' }; } };
   const img = 'A'.repeat(200);
