@@ -1,14 +1,48 @@
 import { api, errorText } from '../api.js';
 import { esc, toast, ICON_BACK } from '../ui.js';
 import { soundOn, setSound } from '../sound.js';
+import { fmtDateTime } from '../time.js';
 import { pushState, enablePush, disablePush } from '../push.js';
 
 type TgStatus = { connected: boolean; bot_username: string | null; linked: boolean; pair_code: string | null };
 
+type SecInfo = { twofa: boolean; recovery_left: number; logins: { at: string; ip: string; ua: string; outcome: string }[] };
+/** 2FA qurulumunun ara vəziyyəti: sirr göstərilir, ya da bərpa kodları bir dəfə göstərilir. */
+let sec: { secret: string; uri: string } | { recovery: string[] } | null = null;
+const OUTCOME: Record<string, string> = { ok: 'Giriş', wrong_password: 'Yanlış parol', wrong_code: 'Yanlış kod', locked: 'Bloklandı' };
+const device = (ua: string): string => {
+  const os = /Android/.test(ua) ? 'Android' : /iPhone|iPad/.test(ua) ? 'iPhone' : /Windows/.test(ua) ? 'Windows' : /Mac OS/.test(ua) ? 'Mac' : /Linux/.test(ua) ? 'Linux' : 'Naməlum cihaz';
+  const br = /Edg\//.test(ua) ? 'Edge' : /Firefox/.test(ua) ? 'Firefox' : /Chrome/.test(ua) ? 'Chrome' : /Safari/.test(ua) ? 'Safari' : '';
+  return `${os}${br ? ' · ' + br : ''}`;
+};
 type AiInfo = { connected: boolean; masked: string | null };
 
 export async function settingsView(): Promise<string> {
-  const [s, ai] = await Promise.all([api<TgStatus>('GET', '/settings/telegram'), api<AiInfo>('GET', '/settings/ai')]);
+  const [s, ai, si] = await Promise.all([api<TgStatus>('GET', '/settings/telegram'), api<AiInfo>('GET', '/settings/ai'), api<SecInfo>('GET', '/settings/security')]);
+  let secHtml: string;
+  if (sec && 'recovery' in sec) {
+    secHtml = `<div class="panel"><h2>Bərpa kodları</h2><p>Telefonu itirsəniz, bu kodlarla girə bilərsiniz. Hər biri <b>bir dəfə</b> işləyir. İndi başqa yerə yazın, bir daha göstərilməyəcək.</p>
+      <p class="num" style="font-size:18px;line-height:1.9;font-weight:700">${sec.recovery.map(esc).join('<br>')}</p>
+      <div class="btns"><button class="btn main" data-act="sec-done">Yazdım</button></div></div>`;
+  } else if (sec) {
+    secHtml = `<div class="panel"><h2>İki mərhələli girişi qur</h2>
+      <p>1. Telefonda Google Authenticator, Microsoft Authenticator və ya Aegis kimi tətbiq qurulu olmalıdır.<br>2. <a href="${esc(sec.uri)}">Doğrulama tətbiqində aç</a> düyməsinə toxunun. Açılmasa, tətbiqdə «açarı əl ilə yaz» seçib bu açarı yazın:</p>
+      <p class="num" style="font-size:17px;font-weight:700;word-break:break-all;letter-spacing:.06em">${esc(sec.secret)}</p>
+      <div class="field"><label for="sec-code">Tətbiqdəki 6 rəqəmli kod</label><input id="sec-code" inputmode="numeric" autocomplete="off" placeholder="123456"></div>
+      <div class="err" id="sec-err" role="alert"></div>
+      <div class="btns"><button class="btn main" data-act="sec-enable">Təsdiqlə və aç</button></div>
+      <div class="btns"><button class="btn alt" data-act="sec-cancel">Ləğv et</button></div></div>`;
+  } else if (si.twofa) {
+    secHtml = `<div class="panel"><h2>İki mərhələli giriş açıqdır</h2><p>Girişdə parola əlavə olaraq tətbiqdəki kod istənir. Qalan bərpa kodu: <b>${si.recovery_left}</b>.</p>
+      <div class="field"><label for="sec-code">Söndürmək üçün cari kod</label><input id="sec-code" inputmode="numeric" autocomplete="off" placeholder="6 rəqəm və ya bərpa kodu"></div>
+      <div class="err" id="sec-err" role="alert"></div>
+      <div class="btns"><button class="btn danger" data-act="sec-disable">Söndür</button></div></div>`;
+  } else {
+    secHtml = `<div class="panel"><h2>İki mərhələli giriş</h2><p>Maliyyə məlumatlarınız var. Parol ələ keçsə belə, telefonunuzdakı kod olmadan heç kim girə bilməz.</p>
+      <div class="btns"><button class="btn main" data-act="sec-start">Qur</button></div></div>`;
+  }
+  const logHtml = `<div class="panel"><h2>Giriş jurnalı</h2>${si.logins.length ? si.logins.map((l) => `<p style="margin:.5em 0"><b${l.outcome === 'ok' ? '' : ' style="color:#b3261e"'}>${esc(OUTCOME[l.outcome] ?? l.outcome)}</b> · ${esc(fmtDateTime(l.at))}<br><span class="num">${esc(device(l.ua))} · ${esc(l.ip)}</span></p>`).join('') : '<p>Hələ qeyd yoxdur.</p>'}
+    <p>Tanımadığınız uğurlu giriş görsəniz, parolu dəyişin.</p></div>`;
   const ps = await pushState();
   const pushHtml = ps === 'unsupported'
     ? `<div class="panel"><h2>Telefon bildirişləri</h2><p>Bu brauzer bildirişləri dəstəkləmir. Tətbiqi Chrome-da açıb «Ana ekrana əlavə et» ilə quraşdırın.</p></div>`
@@ -54,15 +88,35 @@ export async function settingsView(): Promise<string> {
     <div class="panel" style="margin-top:14px"><h2>Səs effektləri</h2>
       <p>Düymələrə toxunanda, yadda saxlayanda, siləndə və xəta olanda səs çıxır. Telefonun zəng səsi sönülüdürsə, səslər eşidilməz.</p>
       <div class="btns"><button class="btn ${soundOn() ? 'main' : 'alt'}" data-act="snd-toggle" aria-pressed="${soundOn()}">${soundOn() ? 'Səs açıqdır' : 'Səs bağlıdır'}</button></div></div>
+    <div style="margin-top:14px">${secHtml}</div>
     <div style="margin-top:14px">${pushHtml}</div>
     <div style="margin-top:14px">${body}</div>
-    <div style="margin-top:14px;margin-bottom:24px">${aiHtml}</div></div>`;
+    <div style="margin-top:14px">${aiHtml}</div>
+    <div style="margin-top:14px;margin-bottom:24px">${logHtml}</div></div>`;
 }
 
 /** Ayarlar ekranındakı düymələr. Tanınan düymə idisə true qaytarır. */
 export function handleSettingsClick(el: HTMLElement, rerender: () => void): boolean {
   const snd = el.closest<HTMLElement>('[data-act="snd-toggle"]');
   if (snd) { setSound(!soundOn()); rerender(); return true; }
+  const se = el.closest<HTMLElement>('[data-act^="sec-"]');
+  if (se) {
+    const act = se.dataset.act!;
+    void (async () => {
+      const codeVal = () => (document.getElementById('sec-code') as HTMLInputElement | null)?.value.trim() ?? '';
+      try {
+        if (act === 'sec-start') sec = await api<{ secret: string; uri: string }>('POST', '/settings/2fa/start');
+        else if (act === 'sec-cancel' || act === 'sec-done') sec = null;
+        else if (act === 'sec-enable') sec = await api<{ recovery: string[] }>('POST', '/settings/2fa/enable', { code: codeVal() });
+        else if (act === 'sec-disable') await api('POST', '/settings/2fa/disable', { code: codeVal() });
+        rerender();
+      } catch (e) {
+        const err = document.getElementById('sec-err');
+        if (err) err.textContent = errorText(e); else toast(errorText(e));
+      }
+    })();
+    return true;
+  }
   const pu = el.closest<HTMLElement>('[data-act^="push-"]');
   if (pu) {
     const act = pu.dataset.act!;

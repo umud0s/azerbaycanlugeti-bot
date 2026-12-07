@@ -57,6 +57,8 @@ const MESSAGES: Record<string, string> = {
   BAD_AI_KEY: 'Anthropic açarı düzgün deyil.',
   SCAN_FAILED: 'Qəbz oxunmadı. Şəkil aydın deyilsə, daha yaxından və işıqlı çəkin.',
   NOT_SUBSCRIBED: 'Bu cihaz bildirişə abunə deyil.',
+  BAD_CODE: 'Kod səhvdir və ya vaxtı keçib. Doğrulama tətbiqindəki cari kodu yazın.',
+  ALREADY_ENABLED: 'İki mərhələli giriş artıq açıqdır.',
   SEND_FAILED: 'Telegram mesajı göndərə bilmədi. Bir az sonra yenidən yoxlayın.',
 };
 export function errorText(e: unknown): string {

@@ -7,6 +7,7 @@ import { registerAuth } from './auth.js';
 import { registerResources } from './routes/resources.js';
 import { registerFinance } from './routes/finance.js';
 import { registerSettings, type TgFactory } from './routes/settings.js';
+import { registerSecurity } from './routes/security.js';
 import { registerPush } from './routes/push.js';
 import type { PushSender } from './push/index.js';
 import { registerSmart } from './routes/smart.js';
@@ -16,10 +17,11 @@ export type Deps = { config: Config; db: Db; telegram?: TgFactory; ai?: AiFactor
 
 export function buildApp(deps: Deps): FastifyInstance {
   const app = Fastify({ logger: false, trustProxy: true });
-  registerAuth(app, deps.config);
+  registerAuth(app, deps.config, deps.db);
   registerResources(app, deps.db);
   registerFinance(app, deps.db);
   registerSettings(app, deps.db, deps.telegram);
+  registerSecurity(app, deps.db, deps.now);
   registerPush(app, deps.db, deps.push);
   registerSmart(app, deps.db, { ai: deps.ai, now: deps.now });
   app.get('/api/health', async () => ({ ok: true }));

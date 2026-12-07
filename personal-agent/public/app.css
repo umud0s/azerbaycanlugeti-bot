@@ -256,3 +256,4 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 /* ana səhifədəki bayquş: yuxarıda mərkəzdə, toxunanda səslənir */
 .owl-sm { display: block; width: 64px; height: 64px; margin: 2px auto 14px; border-radius: 18px; border-radius: 22px; cursor: pointer; box-shadow: 0 1px 0 #03211a, 0 5px 0 #03211a, 0 16px 16px -8px rgba(3,33,26,.5); transition: transform .12s, box-shadow .12s; }
 .owl-sm:active { transform: translateY(4px); box-shadow: 0 1px 0 #03211a, 0 1px 0 #03211a, 0 5px 6px -3px rgba(3,33,26,.5); }
+[hidden]{display:none!important}
