@@ -1,2 +1,4 @@
 # Tətbiqin açıldığı domenlər (hər sətirdə bir və ya vergüllə). Server 5 dəqiqədən bir bunu oxuyub Caddy-ni yeniləyir.
 # Boş saxlasanız, quraşdırma zamanı yazılmış ünvan qalır.
+baygus.online
+207-154-228-166.sslip.io
