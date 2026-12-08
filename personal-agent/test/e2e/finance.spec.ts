@@ -144,7 +144,7 @@ describe('finance screens', () => {
 
     // tam taksit ödənəndə növbəti tarix bir ay irəli keçir
     await page.click('.item');
-    await page.click('[data-sheet-extra="0"]');
+    await page.click('[data-sheet-extra="1"]');
     await page.fill('#f_0', '100');
     await page.click('[data-sheet-save]');
     await page.waitForFunction(() => document.querySelector('.item .m')?.textContent?.includes('Növbəti ödəniş: 28 fev'));
@@ -173,11 +173,11 @@ describe('finance screens', () => {
     expect(await page.textContent('.item .m')).toContain('Davamlı öhdəlik');
     expect(await tile(page, 'Aylıq yük')).toMatch(/^500\s₼$/);
     await page.click('.item');
-    await page.click('[data-sheet-extra="0"]');
+    await page.click('[data-sheet-extra="1"]');
     expect(await page.inputValue('#f_0')).toBe('500'); // ödənişin məbləği taksitdən gəlir
     await page.click('[data-sheet-save]');
     await page.waitForFunction(() => document.querySelector('.item .m')?.textContent?.includes('Növbəti ödəniş: 5 fevral'));
-    expect(await page.$('.item .pill')).toBeNull(); // bağlanmır
+    expect(await page.textContent('.item .pill')).toBe('Bu ay ödənilib'); // bağlanmır, yalnız bu ay ödənilmiş işarəsi var
     await page.close();
   });
 
@@ -195,7 +195,7 @@ describe('finance screens', () => {
     await page.click('[data-sheet-save]');
     await page.waitForSelector('.item .amt');
     await page.click('.item');
-    await page.click('[data-sheet-extra="0"]');
+    await page.click('[data-sheet-extra="1"]');
     await page.fill('#f_0', '50');
     await page.click('[data-sheet-save]');
     await page.waitForFunction(() => document.querySelector('.item .amt')?.textContent === '150 ₼');

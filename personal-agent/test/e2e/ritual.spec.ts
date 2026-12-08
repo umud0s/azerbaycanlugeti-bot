@@ -55,7 +55,7 @@ describe('gündəlik plan', () => {
 
 describe('əlaqələr', () => {
   it('əlaqə yaradılır, tapşırıq ona bağlanır, tarixçədə görünür, «Əlaqə saxladım» tarixi yeniləyir', async () => {
-    const { url } = await server('2026-12-08T08:00:00Z');
+    const { url } = await server(new Date().toISOString());
     const { page, errors } = await newPhone(browser);
     await login(page, url);
     await page.click('.tab[data-go="is"]');
@@ -178,6 +178,27 @@ describe('təkliflər', () => {
     await page.click('[data-chip="lost"]');
     await page.waitForSelector('.item');
     expect(await page.textContent('.item .m')).toContain('Səbəb: Büdcə çatmadı');
+    expect(errors).toEqual([]);
+    await page.close();
+  });
+});
+
+describe('aylıq öhdəlik', () => {
+  it('«Bu ay ödənildi» bir toxunuşla işarələyir: növbəti tarix irəli keçir, siyahıda «Bu ay ödənilib» görünür', async () => {
+    const nowIso = new Date().toISOString();
+    const { url, db } = await server(nowIso);
+    const today = new Date(Date.parse(nowIso) + 4 * 3_600_000).toISOString().slice(0, 10);
+    db.prepare("INSERT INTO debts (person, direction, principal_q, pay_type, installment_q, due_date, due_day, category) VALUES ('Kirayə mənzil','i_owe',NULL,'monthly',65000,?,?, 'home')").run(today, Number(today.slice(8, 10)));
+    const { page, errors } = await newPhone(browser);
+    await login(page, url);
+    await page.goto(`${url}#borclar`);
+    await page.waitForSelector('.item');
+    await page.click('.item');
+    expect(await page.textContent('[data-sheet-extra="0"]')).toContain('Bu ay ödənildi');
+    await page.click('[data-sheet-extra="0"]');
+    await page.click('[data-sheet-save]');
+    await page.waitForFunction(() => document.querySelector('.item .pill')?.textContent?.includes('Bu ay ödənilib'));
+    expect(await page.textContent('.item .m')).toContain('Ödənilib:');
     expect(errors).toEqual([]);
     await page.close();
   });

@@ -23,6 +23,7 @@ const signedQ = z.number().int().min(-1_000_000_000_000).max(1_000_000_000_000);
 const id = z.number().int().positive();
 
 export function registerFinance(app: FastifyInstance, db: Db, now: () => Date = () => new Date()): void {
+  const nowIso = (): string => now().toISOString();
   const one = <T = Row>(sql: string, ...p: unknown[]) => db.prepare(sql).get(...(p as never[])) as T | undefined;
   const all = <T = Row>(sql: string, ...p: unknown[]) => db.prepare(sql).all(...(p as never[])) as T[];
   const categoryId = (name: string, kind: 'income' | 'expense') =>
@@ -145,36 +146,58 @@ export function registerFinance(app: FastifyInstance, db: Db, now: () => Date = 
     },
     decorate: (d) => {
       const paid = one<{ s: number }>('SELECT COALESCE(SUM(amount_q),0) AS s FROM debt_payments WHERE debt_id = ?', d.id)!.s;
-      return { ...d, paid_q: paid, remaining_q: d.principal_q == null ? null : (d.principal_q as number) - paid };
+      const last = one<{ at: string }>('SELECT at FROM debt_payments WHERE debt_id = ? ORDER BY at DESC, id DESC LIMIT 1', d.id);
+      return { ...d, paid_q: paid, remaining_q: d.principal_q == null ? null : (d.principal_q as number) - paid, last_paid_at: last ? bakuDay(last.at) : null };
     },
   });
+  type DebtRow = { id: number; person: string; direction: string; principal_q: number | null; pay_type: PayType; installment_q: number | null; due_date: string | null; due_day: number | null; end_date: string | null };
+  const paidOf = (did: number) => one<{ s: number }>('SELECT COALESCE(SUM(amount_q),0) AS s FROM debt_payments WHERE debt_id = ?', did)!.s;
+  /** Ödənişi yazır. accountId boşdursa hesabdan pul çıxmır: öhdəlik yalnız ödənilmiş kimi işarələnir. */
+  const recordDebtPayment = (debt: DebtRow, amount_q: number, accountId: number | null, at: string): number => db.transaction(() => {
+    const paid = paidOf(debt.id);
+    if (accountId !== null) {
+      const owe = debt.direction === 'i_owe';
+      addTx({
+        account_id: accountId, kind: owe ? 'expense' : 'income', amount_q, at,
+        category_id: owe ? categoryId('Borc ödənişi', 'expense') : categoryId('Digər', 'income'),
+        note: owe ? `Borc ödənişi: ${debt.person}` : `Borc qaytarıldı: ${debt.person}`,
+      });
+    }
+    const info = db.prepare('INSERT INTO debt_payments(debt_id, amount_q, at, account_id) VALUES(?,?,?,?)').run(debt.id, amount_q, at, accountId);
+    // Aylıq və illik borcda tam taksit ödənəndə növbəti ödəniş tarixi irəli keçir; qalıq qalmayıbsa, dəyişmir.
+    const left = debt.principal_q == null ? null : debt.principal_q - paid - amount_q; // null: ümumi məbləği olmayan öhdəlik
+    if (debt.pay_type !== 'once' && debt.due_date && (left === null || left > 0) && amount_q >= (debt.installment_q ?? Infinity)) {
+      const next = nextDueDate(debt.due_date, debt.pay_type, debt.due_day ?? Number(debt.due_date.slice(8, 10)), debt.end_date);
+      db.prepare("UPDATE debts SET due_date = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?").run(next, debt.id);
+    }
+    return Number(info.lastInsertRowid);
+  })();
   app.post('/api/debts/:id/payments', async (req, reply) => {
     const did = Number((req.params as { id: string }).id);
-    const debt = one<{ id: number; person: string; direction: string; principal_q: number | null; pay_type: PayType; installment_q: number | null; due_date: string | null; due_day: number | null; end_date: string | null }>('SELECT * FROM debts WHERE id = ?', did);
+    const debt = one<DebtRow>('SELECT * FROM debts WHERE id = ?', did);
     if (!debt) return reply.code(404).send({ error: 'NOT_FOUND' });
     const p = z.object({ amount_q: moneyQ, account_id: id, at: isoAt.optional() }).safeParse(req.body ?? {});
     if (!p.success) return reply.code(400).send({ error: 'VALIDATION', issues: p.error.issues });
     if (!one('SELECT id FROM accounts WHERE id = ?', p.data.account_id)) return reply.code(400).send({ error: 'INVALID_REFERENCE' });
-    const paid = one<{ s: number }>('SELECT COALESCE(SUM(amount_q),0) AS s FROM debt_payments WHERE debt_id = ?', did)!.s;
-    if (debt.principal_q != null && p.data.amount_q > debt.principal_q - paid) return reply.code(400).send({ error: 'OVERPAYMENT' });
-    const at = p.data.at ?? nowIso();
-    const pid = db.transaction(() => {
-      const owe = debt.direction === 'i_owe';
-      addTx({
-        account_id: p.data.account_id, kind: owe ? 'expense' : 'income', amount_q: p.data.amount_q, at,
-        category_id: owe ? categoryId('Borc ödənişi', 'expense') : categoryId('Digər', 'income'),
-        note: owe ? `Borc ödənişi: ${debt.person}` : `Borc qaytarıldı: ${debt.person}`,
-      });
-      const info = db.prepare('INSERT INTO debt_payments(debt_id, amount_q, at, account_id) VALUES(?,?,?,?)').run(did, p.data.amount_q, at, p.data.account_id);
-      // Aylıq və illik borcda tam taksit ödənəndə növbəti ödəniş tarixi irəli keçir; qalıq qalmayıbsa, dəyişmir.
-      const left = debt.principal_q == null ? null : debt.principal_q - paid - p.data.amount_q; // null: ümumi məbləği olmayan öhdəlik
-      if (debt.pay_type !== 'once' && debt.due_date && (left === null || left > 0) && p.data.amount_q >= (debt.installment_q ?? Infinity)) {
-        const next = nextDueDate(debt.due_date, debt.pay_type, debt.due_day ?? Number(debt.due_date.slice(8, 10)), debt.end_date);
-        db.prepare("UPDATE debts SET due_date = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?").run(next, did);
-      }
-      return Number(info.lastInsertRowid);
-    })();
+    if (debt.principal_q != null && p.data.amount_q > debt.principal_q - paidOf(did)) return reply.code(400).send({ error: 'OVERPAYMENT' });
+    const pid = recordDebtPayment(debt, p.data.amount_q, p.data.account_id, p.data.at ?? nowIso());
     return reply.code(201).send(one('SELECT * FROM debt_payments WHERE id = ?', pid));
+  });
+  /** «Bu ay ödənildi»: bir toxunuşla növbəti taksit ödənilmiş kimi işarələnir. Hesab seçilməsə, pul hərəkəti yazılmır. */
+  app.post('/api/debts/:id/mark-paid', async (req, reply) => {
+    const did = Number((req.params as { id: string }).id);
+    const debt = one<DebtRow>('SELECT * FROM debts WHERE id = ?', did);
+    if (!debt) return reply.code(404).send({ error: 'NOT_FOUND' });
+    const p = z.object({ account_id: id.nullish(), at: isoAt.optional() }).safeParse(req.body ?? {});
+    if (!p.success) return reply.code(400).send({ error: 'VALIDATION', issues: p.error.issues });
+    const accountId = p.data.account_id ?? null;
+    if (accountId !== null && !one('SELECT id FROM accounts WHERE id = ?', accountId)) return reply.code(400).send({ error: 'INVALID_REFERENCE' });
+    const left = debt.principal_q == null ? null : debt.principal_q - paidOf(did);
+    if (left !== null && left <= 0) return reply.code(409).send({ error: 'ALREADY_CLOSED' });
+    const amount = Math.min(debt.installment_q ?? left ?? Infinity, left ?? Infinity);
+    if (!Number.isFinite(amount) || amount <= 0) return reply.code(400).send({ error: 'AMOUNT_UNKNOWN' });
+    const pid = recordDebtPayment(debt, amount, accountId, p.data.at ?? nowIso());
+    return reply.code(201).send({ payment: one('SELECT * FROM debt_payments WHERE id = ?', pid), debt: one('SELECT * FROM debts WHERE id = ?', did) });
   });
 
   // ---- kommunal ----

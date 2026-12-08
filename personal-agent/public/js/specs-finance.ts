@@ -138,6 +138,9 @@ export const financeSpecs: Spec[] = [
         const ongoing = x.remaining_q === null; // ümumi məbləği olmayan davamlı öhdəlik
         const days = x.due_date ? Math.round((Date.parse(`${x.due_date}T00:00:00Z`) - Date.parse(`${bakuToday()}T00:00:00Z`)) / 86_400_000) : null;
         const late = open && days !== null && days < 0;
+        // Aylıq/illik öhdəlik bu dövrdə ödənilib və növbəti tarix artıq gələn dövrdədir
+        const span = x.pay_type === 'yearly' ? 4 : 7;
+        const paidNow = open && x.pay_type !== 'once' && !!x.last_paid_at && x.last_paid_at.slice(0, span) === bakuToday().slice(0, span) && !!x.due_date && x.due_date.slice(0, span) > bakuToday().slice(0, span);
         const near = open && days !== null && days >= 0 && days <= 1;
         const pay = !ongoing && x.pay_type !== 'once' && x.installment_q ? `hər dəfə ${formatAmount(x.installment_q)}` : null;
         return {
@@ -149,11 +152,12 @@ export const financeSpecs: Spec[] = [
             pay,
             open && x.due_date && `${x.pay_type === 'once' ? 'Ödəniş tarixi' : 'Növbəti ödəniş'}: ${fmtDay(x.due_date)}`,
             x.end_date && `Son ödəniş: ${fmtDay(x.end_date)}`,
+            x.last_paid_at && `Ödənilib: ${fmtDay(x.last_paid_at)}`,
             x.rate_pct != null && `Faiz: ${x.rate_pct}%`,
             x.plan_note,
           ].filter(Boolean).join(' · '),
           amount: ongoing ? `${formatAmount(x.installment_q)} / ${x.pay_type === 'yearly' ? 'il' : 'ay'}` : formatAmount(x.remaining_q), late: x.direction === 'i_owe' && late,
-          pill: !open ? (['Bağlanıb', 'done'] as const) : late ? (['Gecikib', 'late'] as const) : near ? ([days === 0 ? 'Bu gün' : 'Sabah', 'wait'] as const) : undefined,
+          pill: !open ? (['Bağlanıb', 'done'] as const) : late ? (['Gecikib', 'late'] as const) : paidNow ? ([x.pay_type === 'yearly' ? 'Bu il ödənilib' : 'Bu ay ödənilib', 'done'] as const) : near ? ([days === 0 ? 'Bu gün' : 'Sabah', 'wait'] as const) : undefined,
         };
       }),
     form: {
@@ -172,6 +176,14 @@ export const financeSpecs: Spec[] = [
       initial: (item): Record<string, string> => (item ? {} : { category: 'bank', direction: 'i_owe', pay_type: 'monthly' }),
     },
     actions: (item) => isOpen(item) ? [{
+      label: item.pay_type === 'monthly' ? 'Bu ay ödənildi' : item.pay_type === 'yearly' ? 'Bu il ödənildi' : 'Ödənildi',
+      fields: [
+        { key: 'account_id', label: 'Hansı hesabdan çıxsın? (boş qalsa, yalnız ödənilmiş kimi işarələnir)', kind: 'ref', options: (d: any) => withBlank(accOpts(d)) },
+        { key: 'at', label: 'Nə vaxt ödəmisiniz', kind: 'datetime', required: true },
+      ],
+      initial: () => ({ account_id: '', at: bakuNowLocal() }),
+      run: async (v) => { await api('POST', `/debts/${item.id}/mark-paid`, v); },
+    }, {
       label: 'Ödəniş yaz',
       fields: [
         { key: 'amount_q', label: 'Məbləğ, ₼', kind: 'money', required: true },
