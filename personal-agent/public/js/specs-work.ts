@@ -148,6 +148,29 @@ export const workSpecs: Spec[] = [
     },
   },
   {
+    id: 'musteriqazanc', parent: 'is', title: 'Müştəri üzrə qazanc',
+    reloadOnChip: true, defaultChip: 'all',
+    chips: [{ id: 'all', label: 'Hamısı' }, { id: 'year', label: 'Bu il' }, { id: 'quiet', label: 'Sakit olanlar' }],
+    load: (chip) => api<any>('GET', `/reports/customers?period=${chip === 'year' ? 'year' : 'all'}`),
+    homeText: (d: any) => d.total_q ? `${formatAmount(d.total_q)} · ${d.paying} müştəri` : 'Hələ ödəniş yoxdur',
+    tiles: (d: any) => [
+      { k: 'Gətirilən', v: formatAmount(d.total_q) },
+      { k: 'Ödəyən müştəri', v: String(d.paying) },
+      { k: 'Sakit (3 ay+)', v: String(d.quiet_n), alert: d.quiet_n > 0 },
+    ],
+    rows: (d: any, chip) => d.rows.filter((r: any) => chip !== 'quiet' || r.quiet).map((r: any) => ({
+      item: r, title: r.name,
+      meta: [
+        r.company,
+        r.payments_n ? `${r.payments_n} ödəniş` : 'Hələ ödəniş yoxdur',
+        r.last_activity ? (r.quiet_days === 0 ? 'Son əlaqə: bu gün' : `Son fəaliyyət: ${r.quiet_days} gün əvvəl`) : 'Fəaliyyət qeyd olunmayıb',
+      ].filter(Boolean).join(' · '),
+      amount: r.total_q ? formatAmount(r.total_q) : undefined,
+      bar: r.total_q ? { pct: r.share_pct } : undefined,
+      pill: r.quiet ? (['Sakit', 'late'] as const) : undefined,
+    })),
+  },
+  {
     id: 'layiheler', parent: 'is', title: 'Layihələr', addLabel: 'Yeni layihə',
     load: () => api<any[]>('GET', '/projects'),
     homeText: (d: any[]) => `${d.filter((p) => p.status === 'active').length} aktiv layihə`,

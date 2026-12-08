@@ -32,7 +32,7 @@ export function buildApp(deps: Deps): FastifyInstance {
   registerAuth(app, deps.config, tenants);
   registerUsers(app, tenants);
   registerResources(app, db, deps.now);
-  registerFinance(app, db);
+  registerFinance(app, db, deps.now);
   registerSettings(app, db, deps.telegram);
   registerSecurity(app, db, deps.now);
   registerMedia(app, db, deps.omdb);

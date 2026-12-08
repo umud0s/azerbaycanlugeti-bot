@@ -112,3 +112,47 @@ describe('açılış sözü və ixrac', () => {
     await page.close();
   });
 });
+
+describe('müştəri qazancı və məqsədli yığım', () => {
+  it('müştəri hesabatı gətirilən məbləği və sakit müştəriləri göstərir', async () => {
+    const { url, db } = await server('2026-12-08T08:00:00Z');
+    db.prepare("INSERT INTO accounts (name, kind, opening_balance_q) VALUES ('Nağd','cash',0)").run();
+    db.prepare("INSERT INTO contacts (name, company) VALUES ('Aygün','Mavi MMC'),('Rəşad',NULL)").run();
+    db.prepare("UPDATE contacts SET created_at='2026-06-01T00:00:00Z' WHERE name='Rəşad'").run();
+    db.prepare("INSERT INTO transactions (account_id, kind, amount_q, at, contact_id) VALUES (1,'income',250000,'2026-12-01T10:00:00Z',1)").run();
+    const { page, errors } = await newPhone(browser);
+    await login(page, url);
+    await page.goto(`${url}/#musteriqazanc`);
+    await page.waitForSelector('.item');
+    const titles = await page.$$eval('.item .t', (e) => e.map((x) => x.textContent));
+    expect(titles).toEqual(['Aygün', 'Rəşad']);
+    expect(await page.textContent('.pill')).toContain('Sakit');
+    await page.click('[data-chip="quiet"]');
+    await page.waitForFunction(() => document.querySelectorAll('.item').length === 1);
+    expect(await page.textContent('.item .t')).toBe('Rəşad');
+    expect(errors).toEqual([]);
+    await page.close();
+  });
+
+  it('«Tez yaz» hədəfi cümlədən yaradır, «Pul əlavə et» yığılanı artırır', async () => {
+    const { url } = await server('2026-12-08T08:00:00Z');
+    const { page, errors } = await newPhone(browser);
+    await login(page, url);
+    await page.goto(`${url}/#yigim`);
+    await page.waitForSelector('[data-top]');
+    await page.click('[data-top]');
+    await page.fill('#f_0', 'Noutbuk üçün 1500 ₼, avqusta qədər');
+    await page.click('[data-sheet-save]');
+    await page.waitForSelector('.item');
+    expect(await page.textContent('.item .t')).toBe('Noutbuk');
+    expect(await page.textContent('.item .m')).toContain('Ayda');
+    expect(await page.$('.bar > i')).not.toBeNull();
+    await page.click('.item');
+    await page.click('[data-sheet-extra="0"]');
+    await page.fill('#f_0', '300');
+    await page.click('[data-sheet-save]');
+    await page.waitForFunction(() => document.querySelector('.item .r')?.textContent?.includes('300'));
+    expect(errors).toEqual([]);
+    await page.close();
+  });
+});

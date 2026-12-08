@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { FastifyInstance } from 'fastify';
 import type { Db } from '../db/index.js';
 import { getSetting, setSetting } from '../telegram/store.js';
-import { bakuDay } from '../money/dates.js';
+import { bakuDay, addDays as addDaysLocal } from '../money/dates.js';
 import { weeklyReview, weeklyText } from '../finance/weekly.js';
 
 export type Ritual = { focus: string | null; focus_done: boolean; mood: 'good' | 'ok' | 'tired' | null };
@@ -33,6 +33,27 @@ export function registerExtras(app: FastifyInstance, db: Db, now: () => Date = (
     };
     setSetting(db, `ritual_${day}`, JSON.stringify(next));
     return next;
+  });
+
+  /** Müştəri üzrə qazanc: ödənişlərin cəmi və son fəaliyyətdən keçən gün (üç ay sakitlik = «sakit»). */
+  app.get('/api/reports/customers', async (req) => {
+    const period = (req.query as { period?: string }).period;
+    const today = bakuDay(now().toISOString());
+    const from = period === 'year' ? `${today.slice(0, 4)}-01-01` : period === '90' ? addDaysLocal(today, -90) : '0000-00-00';
+    const contacts = db.prepare('SELECT id, name, company, last_contact, created_at FROM contacts').all() as { id: number; name: string; company: string | null; last_contact: string | null; created_at: string }[];
+    const pays = db.prepare("SELECT contact_id, amount_q, at FROM transactions WHERE contact_id IS NOT NULL AND kind = 'income' AND status = 'done'").all() as { contact_id: number; amount_q: number; at: string }[];
+    const meets = db.prepare("SELECT contact_id, at FROM meetings WHERE contact_id IS NOT NULL AND at IS NOT NULL AND status != 'cancelled'").all() as { contact_id: number; at: string }[];
+    const days = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);
+    const rows = contacts.map((c) => {
+      const mine = pays.filter((p) => p.contact_id === c.id);
+      const inRange = mine.filter((p) => bakuDay(p.at) >= from);
+      const dates = [c.last_contact, ...mine.map((p) => bakuDay(p.at)), ...meets.filter((m) => m.contact_id === c.id).map((m) => bakuDay(m.at)).filter((d) => d <= today)].filter(Boolean) as string[];
+      const last = dates.sort().pop() ?? null;
+      const quiet_days = days(last ?? bakuDay(c.created_at), today);
+      return { id: c.id, name: c.name, company: c.company, total_q: inRange.reduce((s, p) => s + p.amount_q, 0), payments_n: inRange.length, last_activity: last, quiet_days, quiet: quiet_days >= 90 };
+    }).sort((a, b) => b.total_q - a.total_q || a.name.localeCompare(b.name, 'az'));
+    const total_q = rows.reduce((s, r) => s + r.total_q, 0);
+    return { total_q, paying: rows.filter((r) => r.total_q > 0).length, quiet_n: rows.filter((r) => r.quiet).length, rows: rows.map((r) => ({ ...r, share_pct: total_q ? Math.round((r.total_q / total_q) * 100) : 0 })) };
   });
 
   app.get('/api/weekly', async () => { const w = weeklyReview(db, now()); return { ...w, text: weeklyText(w) }; });

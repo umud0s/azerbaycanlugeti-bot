@@ -7,6 +7,7 @@ import { accountBalance, budgetStatus, forecast30, type Tx } from '../money/bala
 import { bakuDay, bakuMonth, periodRange, nextDueDate, type Period } from '../money/dates.js';
 import { DEBT_CATEGORIES, PAY_TYPES, type PayType } from '../debts.js';
 import { materializeRecurring, type Recurring } from '../money/recurring.js';
+import { goalPlan } from '../finance/goals.js';
 import { rangeSummary, expenseByCategory } from '../money/reports.js';
 
 type Row = Record<string, unknown>;
@@ -20,7 +21,7 @@ const monthRe = /^\d{4}-\d{2}$/;
 const signedQ = z.number().int().min(-1_000_000_000_000).max(1_000_000_000_000);
 const id = z.number().int().positive();
 
-export function registerFinance(app: FastifyInstance, db: Db): void {
+export function registerFinance(app: FastifyInstance, db: Db, now: () => Date = () => new Date()): void {
   const one = <T = Row>(sql: string, ...p: unknown[]) => db.prepare(sql).get(...(p as never[])) as T | undefined;
   const all = <T = Row>(sql: string, ...p: unknown[]) => db.prepare(sql).all(...(p as never[])) as T[];
   const categoryId = (name: string, kind: 'income' | 'expense') =>
@@ -264,6 +265,17 @@ export function registerFinance(app: FastifyInstance, db: Db): void {
       name: reqText(), target_q: moneyQ, saved_q: z.number().int().min(0).max(1_000_000_000_000).optional(),
       due_date: day.nullish(), monthly_q: moneyQ.nullish(),
     }),
+    decorate: (g) => ({ ...g, ...goalPlan(g as never, bakuDay(now().toISOString())) }),
+  });
+  /** Hədəfə pul əlavə et. */
+  app.post('/api/savings-goals/:id/deposit', async (req, reply) => {
+    const gid = Number((req.params as { id: string }).id);
+    const p = z.object({ amount_q: moneyQ }).safeParse(req.body);
+    if (!p.success) return reply.code(400).send({ error: 'VALIDATION' });
+    if (!one('SELECT id FROM savings_goals WHERE id = ?', gid)) return reply.code(404).send({ error: 'NOT_FOUND' });
+    db.prepare("UPDATE savings_goals SET saved_q = saved_q + ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?").run(p.data.amount_q, gid);
+    const g = one<Row>('SELECT * FROM savings_goals WHERE id = ?', gid)!;
+    return { ...g, ...goalPlan(g as never, bakuDay(now().toISOString())) };
   });
 
   // ---- hesabatlar ----

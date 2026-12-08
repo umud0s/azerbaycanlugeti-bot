@@ -6,8 +6,11 @@ import { fmtDateTime, fmtDay, bakuToday, bakuNowLocal, isoToBakuLocal as bakuLoc
 import { scanReceiptToForm } from './receipt.js';
 import { crudForm, pillFor, sum, withBlank } from './specs-common.js';
 import { DEBT_CATEGORIES, DEBT_CATEGORY_LABELS, PAY_TYPES, PAY_TYPE_LABELS, categoryLabel, payTypeLabel } from '../../src/debts.js';
-import type { ActionDef, Field, Opt, Spec } from './types.js';
+import type { ActionDef, Field, Opt, Pill, Spec } from './types.js';
+import { parseGoalText } from '../../src/finance/goalparse.js';
 
+const GOAL_PILL: Record<string, Pill | undefined> = { done: ['Tamamlandı', 'done'], late: ['Gecikir', 'late'], behind: ['Geridəsiniz', 'late'], ok: ['Yolundadır', 'wait'] };
+const fullDay = (day: string): string => `${fmtDay(day)} ${day.slice(0, 4)}`;
 const month = () => bakuToday().slice(0, 7);
 const KIND: Record<string, string> = { cash: 'Nağd', card: 'Kart', savings: 'Əmanət', credit: 'Kredit kartı' };
 const accOpts = (d: any): Opt[] => d.accounts.map((a: any) => [String(a.id), a.name] as Opt);
@@ -259,10 +262,29 @@ export const financeSpecs: Spec[] = [
     id: 'yigim', parent: 'maliyye', title: 'Yığım hədəfləri', addLabel: 'Yeni hədəf',
     load: () => api<any[]>('GET', '/savings-goals'),
     homeText: (d: any[]) => `${d.length} hədəf`,
-    tiles: (d: any[]) => [{ k: 'Yığılıb', v: formatAmount(sum(d.map((g) => g.saved_q))) }, { k: 'Hədəf', v: formatAmount(sum(d.map((g) => g.target_q))) }],
+    tiles: (d: any[]) => [
+      { k: 'Yığılıb', v: formatAmount(sum(d.map((g) => g.saved_q))) },
+      { k: 'Hədəf', v: formatAmount(sum(d.map((g) => g.target_q))) },
+      { k: 'Ayda lazım', v: formatAmount(sum(d.filter((g) => g.need_monthly_q && g.status !== 'late').map((g) => g.need_monthly_q))) },
+    ],
+    topActions: [{
+      label: 'Tez yaz',
+      fields: [{ key: 'text', label: 'Hədəfi bir cümlə ilə yazın', kind: 'text', required: true, placeholder: 'Noutbuk üçün 1500 ₼, avqusta qədər' }],
+      run: async (v) => {
+        const p = parseGoalText(String(v.text), bakuToday());
+        await api('POST', '/savings-goals', { name: p.name, target_q: p.target_q, due_date: p.due_date });
+      },
+    }],
     rows: (d: any[]) => d.map((g) => ({
-      item: g, title: g.name, meta: [g.due_date && `Son tarix: ${fmtDay(g.due_date)}`, g.monthly_q && `Ayda ${formatAmount(g.monthly_q)}`].filter(Boolean).join(' · '),
-      amount: `${formatAmount(g.saved_q)} / ${formatAmount(g.target_q)}`, bar: { pct: Math.min(100, Math.round((g.saved_q / g.target_q) * 100)) },
+      item: g, title: g.name,
+      meta: g.status === 'done' ? 'Hədəfə çatılıb' : [
+        g.due_date && `Son tarix: ${fullDay(g.due_date)}${g.months_left ? ` (${g.months_left} ay qalıb)` : ''}`,
+        g.need_monthly_q && g.status !== 'late' && `Ayda ${formatAmount(g.need_monthly_q)} ayırmaq lazımdır`,
+        g.projected_date && `Ayda ${formatAmount(g.monthly_q)} ayırsanız, ${fullDay(g.projected_date)} tarixində çatır`,
+      ].filter(Boolean).join(' · ') || 'Son tarix qoyulmayıb',
+      amount: `${formatAmount(g.saved_q)} / ${formatAmount(g.target_q)}`,
+      bar: { pct: g.pct, over: g.status === 'late' || g.status === 'behind' },
+      pill: GOAL_PILL[g.status],
     })),
     form: crudForm('/savings-goals', [
       { key: 'name', label: 'Hədəf', kind: 'text', required: true },
@@ -271,6 +293,11 @@ export const financeSpecs: Spec[] = [
       { key: 'due_date', label: 'Son tarix', kind: 'date' },
       { key: 'monthly_q', label: 'Aylıq ayrılan, ₼', kind: 'money' },
     ], 'Yeni hədəf', 'Hədəfi düzəlt'),
+    actions: (g) => g.status === 'done' ? [] : [{
+      label: 'Pul əlavə et',
+      fields: [{ key: 'amount_q', label: 'Məbləğ, ₼', kind: 'money', required: true }],
+      run: async (v) => { await api('POST', `/savings-goals/${g.id}/deposit`, { amount_q: v.amount_q }); },
+    }],
   },
   {
     id: 'hesabatlar', parent: 'maliyye', title: 'Hesabatlar',
