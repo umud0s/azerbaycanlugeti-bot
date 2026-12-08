@@ -65,3 +65,17 @@ describe('/api/finance/panel', () => {
     expect(r.next).toMatchObject({ label: expect.stringContaining('Qaz') });
   });
 });
+
+describe('/api/today dövr və xülasə', () => {
+  it('Bakı saatı ilə dövrü və günün xülasəsini verir', async () => {
+    const { db, call } = await setup(); // 2026-12-07T08:00Z = 12:00 Bakı → gündüz
+    const r = (await call('GET', '/api/today')).json();
+    expect(r.period).toBe('day');
+    expect(r.summary).toEqual({ tasks_done: 0, meetings_held: 0, spent_q: 0, spent_n: 0 });
+    db.prepare("INSERT INTO tasks (title, status, updated_at) VALUES ('Bitən','done','2026-12-07T05:00:00Z'),('Dünən','done','2026-12-05T05:00:00Z')").run();
+    db.prepare("INSERT INTO accounts (name, opening_balance_q) VALUES ('K', 0)").run();
+    db.prepare("INSERT INTO transactions (account_id, kind, amount_q, at, status) VALUES (1,'expense',1250,'2026-12-07T06:00:00Z','done')").run();
+    const s = (await call('GET', '/api/today')).json().summary;
+    expect(s).toMatchObject({ tasks_done: 1, spent_q: 1250, spent_n: 1 });
+  });
+});

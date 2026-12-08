@@ -22,7 +22,7 @@ describe('work screens', () => {
     const { page, errors } = await newPhone(browser);
     await login(page, srv.url);
     await openLeaf(page, 'is', 'tapshiriqlar');
-    expect(await page.textContent('.empty')).toContain('Burada hələ heç nə yoxdur');
+    expect(await page.textContent('.empty2')).toContain('tapşırığı yazın');
 
     await page.click('[data-add]');
     await page.fill('#f_0', 'Hesabatı hazırla');
@@ -44,7 +44,7 @@ describe('work screens', () => {
     await page.click('[data-sheet-delete]');
     expect(await page.textContent('[data-sheet-delete]')).toContain('Əminsən');
     await page.click('[data-sheet-delete]');
-    await page.waitForSelector('.empty');
+    await page.waitForSelector('.empty2');
     expect(errors).toEqual([]);
     await page.close();
   });
@@ -62,7 +62,7 @@ describe('work screens', () => {
     await page.click('[data-chip="late"]');
     await page.waitForSelector('.item .pill.late');
     await page.click('[data-chip="done"]');
-    await page.waitForSelector('.empty');
+    await page.waitForSelector('.empty2');
     await page.close();
   });
 

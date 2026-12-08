@@ -20,6 +20,33 @@ function rowHtml(r: RowView, i: number): string {
   return `<div class="item"${attrs}>${thumb}<div class="l"><div class="t">${esc(r.title)}</div><div class="m num">${esc(r.meta)}</div>${bar}</div><div class="r">${right}</div></div>`;
 }
 
+const EMPTY: Record<string, string> = {
+  hesablar: 'İlk hesabı əlavə edin, qalıq görünsün.',
+  gelirler: 'İlk gəliri yazın, ay üzrə cəm burada toplanacaq.',
+  xercler: 'İlk xərci yazın, hara getdiyi aydın olsun.',
+  borclar: 'Borc varsa əlavə edin, ödəniş günü xatırladım.',
+  kommunal: 'Kommunal ödənişi əlavə edin, vaxtından əvvəl xəbər verim.',
+  daimi: 'Hər ay təkrarlanan ödənişi bir dəfə yazın, qalanını mən izləyim.',
+  budce: 'Bir kateqoriya üçün limit qoyun, aşanda deyim.',
+  tapshiriqlar: 'İlk tapşırığı yazın, vaxtı çatanda xatırladım.',
+  gorushler: 'Görüşü əlavə edin, üst-üstə düşsə xəbər verim.',
+  layiheler: 'Layihə açın, gəlir və xərcini ona bağlayın.',
+  saglamliq: 'Həkim və ya analiz qeydini əlavə edin.',
+  dermanlar: 'Dərmanı və saatlarını yazın, vaxtı çatanda xatırladım.',
+  olcmeler: 'İlk çəki və ya nəbz ölçünüzü yazın, qrafik özü qurulsun.',
+  filmler: 'Baxmaq istədiyiniz filmi yazın, reytinqi özüm gətirim.',
+  ev: 'Ev üçün ilk fikri yazın.',
+  seyahet: 'Getmək istədiyiniz yeri yazın, plan sonra gəlsin.',
+};
+const emptyHtml = (spec: Spec, chip: string): string => {
+  const first = spec.chips?.[0]?.id ?? '';
+  const text = spec.chips && chip !== first ? 'Bu süzgəcə uyğun heç nə yoxdur.' : (EMPTY[spec.id] ?? 'Burada hələ heç nə yoxdur. İlk qeydi əlavə edin.');
+  return `<div class="empty2"><img src="/icons/icon-192.png" width="64" height="64" alt="" decoding="async"><p>${esc(text)}</p></div>`;
+};
+
+/** «+» düyməsindən gələndə yeni qeyd formasını dərhal açır. */
+export function openAddForm(specId: string): void { if (state?.spec.id === specId) openForm(); }
+
 export async function leafView(id: string, onChange: () => void): Promise<string> {
   const spec = specById(id)!;
   rerender = onChange;
@@ -38,7 +65,7 @@ export async function leafView(id: string, onChange: () => void): Promise<string
   }
   if (spec.extra) h += `<div class="extra" style="margin-top:12px">${spec.extra(d, chip)}</div>`;
   h += '<div class="rows" style="margin-top:12px">';
-  h += rows.length ? rows.map(rowHtml).join('') : '<div class="empty">Burada hələ heç nə yoxdur. İlk qeydi əlavə et.</div>';
+  h += rows.length ? rows.map(rowHtml).join('') : emptyHtml(spec, chip);
   h += '</div>';
   if (spec.form) h += `<div class="spacer"></div><button class="fab" data-add="1">${ICON_PLUS}${esc(spec.addLabel ?? 'Əlavə et')}</button>`;
   return h + '</div>';

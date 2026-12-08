@@ -3,9 +3,9 @@ import { SECTIONS, SPECS } from './specs.js';
 import { showLogin } from './screens/login.js';
 import { homeView } from './screens/home.js';
 import { sectionView } from './screens/section.js';
-import { leafView, handleLeafClick } from './screens/leaf.js';
+import { leafView, handleLeafClick, openAddForm } from './screens/leaf.js';
 import { settingsView, handleSettingsClick } from './screens/settings.js';
-import { closeSheet, esc, toast } from './ui.js';
+import { closeSheet, esc, toast, openQuick } from './ui.js';
 import { play, unlockAudio } from './sound.js';
 import { registerWorker } from './push.js';
 
@@ -13,6 +13,7 @@ void registerWorker();
 
 const app = document.getElementById('app')!;
 let renderToken = 0;
+let pendingAdd = '';
 
 async function render(): Promise<void> {
   const token = ++renderToken;
@@ -28,6 +29,7 @@ async function render(): Promise<void> {
     app.innerHTML = html;
     window.scrollTo(0, location.hash === lastHash ? y : 0);
     lastHash = location.hash;
+    if (pendingAdd && pendingAdd === h) { const id = pendingAdd; pendingAdd = ''; openAddForm(id); }
   } catch (e) {
     if (token === renderToken) app.innerHTML = `<div class="screen"><p class="err">${esc(errorText(e))}</p></div>`;
   }
@@ -65,6 +67,10 @@ document.addEventListener('click', (e) => {
   if (el.closest('#sheetwrap')) return;
   clickSound(el);
   if (el.closest('[data-logout]')) { void api('POST', '/logout').then(() => showLogin(app, start)); return; }
+  if (el.closest('[data-quick]')) {
+    openQuick((spec) => { pendingAdd = spec; if (location.hash.replace('#', '') === spec) void render(); else location.hash = spec; });
+    return;
+  }
   const done = el.closest<HTMLElement>('[data-done]');
   if (done) {
     done.classList.add('on');

@@ -88,3 +88,34 @@ describe('app shell', () => {
     await page.close();
   });
 });
+
+describe('görünüş və sürətli əlavə', () => {
+  it('tünd rejim telefonun ayarına görə avtomatik keçir', async () => {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: 'dark' });
+    const page = await ctx.newPage();
+    await login(page, srv.url);
+    expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(14, 26, 22)');
+    await ctx.close();
+  });
+  it('ortadakı «+» üç seçim açır, Xərc seçiləndə yeni qeyd forması dərhal gəlir', async () => {
+    const { page, errors } = await newPhone(browser);
+    await login(page, srv.url);
+    await page.click('.quick');
+    await page.waitForSelector('.qbtn');
+    expect(await page.$$eval('.qbtn b', (e) => e.map((x) => x.textContent))).toEqual(['Xərc', 'Tapşırıq', 'Qeyd']);
+    await page.click('.qbtn >> text=Tapşırıq');
+    await page.waitForSelector('#sheetwrap .sheet #f_0');
+    await page.fill('#f_0', 'Sürətli tapşırıq');
+    await page.click('[data-sheet-save]');
+    await page.waitForSelector('.item');
+    expect(await page.textContent('.item .t')).toBe('Sürətli tapşırıq');
+    expect(errors).toEqual([]);
+    await page.close();
+  });
+  it('ana ekranın yuxarısı gün dövrünə görə rənglənir', async () => {
+    const { page } = await newPhone(browser);
+    await login(page, srv.url);
+    expect(await page.$eval('.hello', (e) => /dp-(morning|day|evening)/.test(e.className))).toBe(true);
+    await page.close();
+  });
+});

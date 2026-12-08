@@ -138,7 +138,7 @@ describe('finance screens', () => {
 
     // kateqoriya süzgəci
     await page.click('[data-chip="cat:lombard"]');
-    await page.waitForSelector('.empty');
+    await page.waitForSelector('.empty2');
     await page.click('[data-chip="cat:bank"]');
     await page.waitForSelector('.item');
 

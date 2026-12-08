@@ -149,9 +149,31 @@ export function fmtQ(q: number): string {
 export const TABS: { id: string; label: string }[] = [
   { id: '', label: 'Bu gün' }, { id: 'is', label: 'İş' }, { id: 'maliyye', label: 'Maliyyə' }, { id: 'sexsi', label: 'Şəxsi' },
 ];
-/** Alt naviqasiya: aktiv bölmə `active` ilə seçilir. */
+/** Alt naviqasiya: ortada böyük «+» (sürətli əlavə), aktiv bölmə `active` ilə seçilir. */
 export function tabBar(active: string): string {
-  return `<nav class="tabs" aria-label="Bölmələr">${TABS.map((t) => `<button class="tab${t.id === active ? ' on' : ''}" data-go="${t.id}"${t.id === active ? ' aria-current="page"' : ''}>${t.label}</button>`).join('')}</nav>`;
+  const tab = (t: { id: string; label: string }) => `<button class="tab${t.id === active ? ' on' : ''}" data-go="${t.id}"${t.id === active ? ' aria-current="page"' : ''}>${t.label}</button>`;
+  return `<nav class="tabs" aria-label="Bölmələr">${TABS.slice(0, 2).map(tab).join('')}<button class="quick" data-quick="1" aria-label="Sürətli əlavə">${ICON_PLUS}</button>${TABS.slice(2).map(tab).join('')}</nav>`;
+}
+
+export const QUICK: { spec: string; label: string; hint: string }[] = [
+  { spec: 'xercler', label: 'Xərc', hint: 'Nə qədər, nəyə xərclədiniz' },
+  { spec: 'tapshiriqlar', label: 'Tapşırıq', hint: 'Görüləcək iş və vaxtı' },
+  { spec: 'ev', label: 'Qeyd', hint: 'Fikir, xatırlatma, ev işi' },
+];
+/** «+» düyməsi: üç ən çox edilən əməliyyat. Seçilən bölmə açılır və yeni qeyd forması dərhal gəlir. */
+export function openQuick(go: (spec: string) => void): void {
+  closeSheet(true);
+  const w = document.createElement('div');
+  w.id = 'sheetwrap';
+  play('open');
+  w.innerHTML = `<div class="scrim" data-sheet-scrim="1"><div class="sheet" role="dialog" aria-label="Sürətli əlavə"><h2>Nə əlavə edək?</h2>${QUICK.map((q, i) => `<button class="qbtn" data-q="${i}"><b>${esc(q.label)}</b><span>${esc(q.hint)}</span></button>`).join('')}<button class="btn alt" data-sheet-close="1">Ləğv et</button></div></div>`;
+  document.body.appendChild(w);
+  w.addEventListener('click', (e) => {
+    const t = e.target as HTMLElement;
+    const q = t.closest<HTMLElement>('[data-q]');
+    if (q) { closeSheet(true); go(QUICK[Number(q.dataset.q)].spec); return; }
+    if ((t as HTMLElement).dataset.sheetScrim || t.closest('[data-sheet-close]')) closeSheet();
+  });
 }
 
 /** Qalıq proqnozu üçün kiçik xətt qrafiki (SVG yolu). */

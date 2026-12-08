@@ -82,8 +82,16 @@ export function buildToday(db: Db, now: Date) {
   else if (items.length) note = { text: `Bu gün ${items.length} iş var, gərgin görünmür.`, go: 'is' };
   else note = { text: 'Bu gün üçün planlaşdırılmış heç nə yoxdur.', go: 'is' };
 
+  const hour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Baku', hour: '2-digit', hourCycle: 'h23' }).format(now));
+  const period: 'morning' | 'day' | 'evening' = hour >= 5 && hour < 12 ? 'morning' : hour >= 12 && hour < 18 ? 'day' : 'evening';
+  const upd = (table: string, status: string) => (db.prepare(`SELECT updated_at FROM ${table} WHERE status = ?`).all(status) as { updated_at: string }[]).filter((r) => bakuDay(r.updated_at) === today).length;
+  const spent = (db.prepare("SELECT amount_q, at FROM transactions WHERE kind = 'expense' AND status = 'done'").all() as { amount_q: number; at: string }[]).filter((r) => bakuDay(r.at) === today);
+  const summary = { tasks_done: upd('tasks', 'done'), meetings_held: upd('meetings', 'held'), spent_q: spent.reduce((a, r) => a + r.amount_q, 0), spent_n: spent.length };
+
   return {
     today,
+    period,
+    summary,
     note,
     items,
     money: hasAccounts ? { balance_q: fc.balance_q, end_balance_q: fc.end_balance_q, first_negative: fc.first_negative } : null,

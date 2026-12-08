@@ -5,8 +5,11 @@ import { bakuToday, fmtDay } from '../time.js';
 const DAYS = ['Bazar', 'Bazar ertəsi', 'Çərşənbə axşamı', 'Çərşənbə', 'Cümə axşamı', 'Cümə', 'Şənbə'];
 
 type Item = { kind: 'task' | 'meeting' | 'med' | 'payment'; id: number | null; time: string | null; title: string; sub: string; flag: 'late' | 'conflict' | 'due' | null; go: string };
-type Today = { note: { text: string; go: string }; items: Item[]; money: { balance_q: number; end_balance_q: number; first_negative: string | null } | null };
+type Today = {
+  period: 'morning' | 'day' | 'evening';
+  summary: { tasks_done: number; meetings_held: number; spent_q: number; spent_n: number }; note: { text: string; go: string }; items: Item[]; money: { balance_q: number; end_balance_q: number; first_negative: string | null } | null };
 
+const PERIOD = { morning: 'Səhər', day: 'Gündüz', evening: 'Axşam' } as const;
 const FLAG: Record<string, string> = { late: 'Gecikir', conflict: 'Üst-üstə', due: 'Yaxındır' };
 
 function row(i: Item): string {
@@ -23,13 +26,22 @@ export async function homeView(): Promise<string> {
   const t = await api<Today>('GET', '/today');
   const list = t.items.length
     ? t.items.map(row).join('')
-    : '<p class="empty">Bu gün üçün heç nə yoxdur. İstirahət edə bilərsiniz.</p>';
+    : '<div class="empty2"><img src="/icons/icon-192.png" width="64" height="64" alt="" decoding="async"><p>Bu gün üçün heç nə yoxdur. İstirahət edə bilərsiniz.</p></div>';
+  const sm = t.summary;
+  const did = [
+    sm.tasks_done ? `${sm.tasks_done} tapşırıq tamamlandı` : '',
+    sm.meetings_held ? `${sm.meetings_held} görüş keçirildi` : '',
+    sm.spent_n ? `${fmtQ(sm.spent_q)} xərc (${sm.spent_n} əməliyyat)` : '',
+  ].filter(Boolean);
+  const evening = t.period === 'evening'
+    ? `<p class="lh">Bu gün nə etdim</p><div class="did">${did.length ? did.map((x) => `<p>${esc(x)}</p>`).join('') : '<p class="mute">Bu gün qeyd olunan iş və xərc yoxdur.</p>'}</div>`
+    : '';
   const money = t.money
     ? `<button class="mstrip" data-go="maliyye"><span><span class="lab">Ümumi qalıq</span><b class="num">${esc(fmtQ(t.money.balance_q))}</b></span><span class="${t.money.first_negative ? 'bad' : ''}"><span class="lab">30 gündən sonra</span><b class="num">${esc(fmtQ(t.money.end_balance_q))}</b></span>${ICON_ARROW}</button>`
     : '';
-  return `<div class="screen today"><div class="hello"><img class="owl-sm" data-owl="1" src="/icons/icon-192.png" width="84" height="84" alt="Bayquş" decoding="async"><p class="date2"><b>${esc(fmtDay(today))} ${today.slice(0, 4)}</b><span>${DAYS[dow]}</span></p></div>
+  return `<div class="screen today"><div class="hello dp-${t.period}"><img class="owl-sm" data-owl="1" src="/icons/icon-192.png" width="84" height="84" alt="Bayquş" decoding="async"><p class="date2"><span class="per">${PERIOD[t.period]}</span><b>${esc(fmtDay(today))} ${today.slice(0, 4)}</b><span>${DAYS[dow]}</span></p></div>
     <button class="anote" data-go="${esc(t.note.go)}"><span class="lab">Bayquş deyir</span><span class="atext">${esc(t.note.text)}</span></button>
-    <p class="lh">Bu gün</p><div class="tlist">${list}</div>
+    ${evening}<p class="lh">Bu gün</p><div class="tlist">${list}</div>
     ${money}
     <p class="note"><button class="more" data-go="ayarlar">Ayarlar</button> &nbsp; <button class="more" data-logout="1">Çıxış</button></p></div>${tabBar('')}`;
 }
