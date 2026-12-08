@@ -95,8 +95,8 @@ describe('əlaqələr', () => {
   });
 });
 
-describe('açılış sözü və ixrac', () => {
-  it('açılış ekranında gündəlik söz var; Ayarlardan məlumat faylı yüklənir', async () => {
+describe('açılış sözü', () => {
+  it('açılış ekranında gündəlik söz var', async () => {
     const { url } = await server('2026-12-08T08:00:00Z');
     const { page } = await newPhone(browser);
     await page.goto(url);
@@ -105,10 +105,6 @@ describe('açılış sözü və ixrac', () => {
     await page.fill('#pw', PASSWORD);
     await page.click('#login-go');
     await page.waitForSelector('.anote');
-    await page.click('[data-go="ayarlar"]');
-    await page.waitForSelector('a[href="/api/export"]');
-    const [dl] = await Promise.all([page.waitForEvent('download'), page.click('a[href="/api/export"]')]);
-    expect(dl.suggestedFilename()).toBe('bayqus-2026-12-08.json');
     await page.close();
   });
 });

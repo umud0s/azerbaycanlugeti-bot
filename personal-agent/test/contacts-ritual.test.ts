@@ -90,19 +90,6 @@ describe('həftəlik xülasə', () => {
   });
 });
 
-describe('ixrac', () => {
-  it('məlumatı fayl kimi verir, sirləri daxil etmir', async () => {
-    const { call, db } = await setup();
-    await call('POST', '/api/tasks', { title: 'Mənim işim' });
-    db.prepare("INSERT INTO settings (key, value) VALUES ('ai_key','sk-ant-gizli')").run();
-    const r = await call('GET', '/api/export');
-    expect(r.headers['content-disposition']).toContain('bayqus-2026-12-07.json');
-    expect(r.body).toContain('Mənim işim');
-    expect(r.body).not.toContain('sk-ant-gizli');
-    expect(Object.keys(JSON.parse(r.body).tables)).not.toContain('settings');
-  });
-});
-
 describe('bazar axşamı bildirişi', () => {
   it('bazar günü 19:00-dan sonra bir dəfə göndərilir, başqa gün göndərilmir', async () => {
     const { runTick } = await import('../src/telegram/scheduler.js');

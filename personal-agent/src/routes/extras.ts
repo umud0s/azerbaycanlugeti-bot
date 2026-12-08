@@ -16,7 +16,6 @@ export function getRitual(db: Db, day: string): Ritual {
 }
 
 /** Ixracda olmayan cədvəllər: sirlər, cihaz abunələri, giriş jurnalı və texniki qeydlər. */
-const SKIP = new Set(['settings', 'push_subscriptions', 'login_events', 'sent_notifications', 'schema_version']);
 
 export function registerExtras(app: FastifyInstance, db: Db, now: () => Date = () => new Date()): void {
   app.put('/api/ritual', async (req, reply) => {
@@ -72,17 +71,5 @@ export function registerExtras(app: FastifyInstance, db: Db, now: () => Date = (
     const pid = Number((req.params as { id: string }).id);
     if (!db.prepare('SELECT id FROM projects WHERE id = ?').get(pid)) return reply.code(404).send({ error: 'NOT_FOUND' });
     return { tasks: db.prepare('SELECT id, title, due_at, status FROM tasks WHERE project_id = ? ORDER BY status = \'done\', due_at').all(pid) };
-  });
-
-  /** Bütün məlumat bir JSON faylda. Parollar, açarlar və cihaz məlumatları daxil edilmir. */
-  app.get('/api/export', async (_req, reply) => {
-    const names = (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all() as { name: string }[]).map((r) => r.name).filter((n) => !SKIP.has(n));
-    const tables: Record<string, unknown[]> = {};
-    for (const n of names) tables[n] = db.prepare(`SELECT * FROM "${n}"`).all();
-    const day = bakuDay(now().toISOString());
-    reply.header('Content-Type', 'application/json; charset=utf-8');
-    reply.header('Content-Disposition', `attachment; filename="bayqus-${day}.json"`);
-    reply.header('Cache-Control', 'no-store');
-    return JSON.stringify({ app: 'Bayquş', exported_at: now().toISOString(), tables }, null, 1);
   });
 }
