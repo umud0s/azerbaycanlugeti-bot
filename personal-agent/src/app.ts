@@ -15,6 +15,7 @@ import type { PushSender } from './push/index.js';
 import { registerSmart } from './routes/smart.js';
 import { Tenants } from './tenants.js';
 import { registerUsers } from './routes/users.js';
+import { webVersion } from './version.js';
 import { registerToday } from './routes/today.js';
 import type { AiFactory } from './ai/anthropic.js';
 
@@ -37,7 +38,8 @@ export function buildApp(deps: Deps): FastifyInstance {
   registerPush(app, db, push);
   registerSmart(app, db, { ai: deps.ai, now: deps.now });
   registerToday(app, db, deps.now);
-  app.get('/api/health', async () => ({ ok: true }));
+  const version = webVersion(deps.config.publicDir);
+  app.get('/api/health', async () => ({ ok: true, version }));
   if (fs.existsSync(deps.config.publicDir)) {
     app.register(fastifyStatic, { root: deps.config.publicDir });
   }

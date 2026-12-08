@@ -40,13 +40,14 @@ describe('ağıllı maliyyə', () => {
     const { page, errors } = await newPhone(browser);
     await login(page, srv.url);
     await page.click('[data-go="ayarlar"]');
+    await page.click('summary:has-text("Qəbz oxuma")');
     await page.waitForSelector('#ai-key');
     await page.fill('#ai-key', 'yanlis');
     await page.click('[data-act="ai-save"]');
     await page.waitForFunction(() => document.querySelector('#ai-err')?.textContent?.includes('düzgün deyil'));
     await page.fill('#ai-key', 'sk-ant-api03-' + 'x'.repeat(30));
     await page.click('[data-act="ai-save"]');
-    await page.waitForFunction(() => document.body.textContent?.includes('Qəbz oxuma aktivdir'));
+    await page.waitForFunction(() => document.querySelector('[data-set="ai"] .sv')?.textContent === 'Aktiv');
     // yanlış açarla göndərilən sorğunun 400 cavabı gözlənilən haldır
     expect(errors.filter((e) => !e.includes('status of 400'))).toEqual([]);
     await page.close();

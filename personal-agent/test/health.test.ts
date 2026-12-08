@@ -23,6 +23,7 @@ describe('GET /api/health', () => {
     const app = buildApp({ config: loadConfig(env), db: null as never });
     const res = await app.inject({ method: 'GET', url: '/api/health' });
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual({ ok: true });
+    expect(res.json()).toMatchObject({ ok: true });
+    expect(typeof res.json().version).toBe('string');
   });
 });

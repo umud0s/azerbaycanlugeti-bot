@@ -29,6 +29,7 @@ describe('istifadəçilər (ekran)', () => {
     const o = await newPhone(browser);
     await login(o.page, url);
     await o.page.click('[data-go="ayarlar"]');
+    await o.page.click('summary:has-text("İstifadəçilər")');
     await o.page.waitForSelector('#usr-name');
     await o.page.fill('#usr-name', 'Aysel');
     await o.page.fill('#usr-pw', 'aysel-parol-456');
@@ -42,6 +43,7 @@ describe('istifadəçilər (ekran)', () => {
     await a.page.waitForSelector('.anote');
     expect(await a.page.textContent('.date2')).toContain('2026');
     await a.page.click('[data-go="ayarlar"]');
+    await a.page.click('summary:has-text("İki mərhələli giriş")');
     await a.page.waitForSelector('[data-act="sec-start"]');
     expect(await a.page.$('#usr-name')).toBeNull();
     expect(a.errors).toEqual([]);

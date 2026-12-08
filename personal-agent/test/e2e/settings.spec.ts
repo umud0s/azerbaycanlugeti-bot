@@ -27,6 +27,7 @@ describe('Ayarlar: Telegram', () => {
     const { page, errors } = await newPhone(browser);
     await login(page, srv.url);
     await page.click('[data-go="ayarlar"]');
+    await page.click('summary:has-text("Telegram")');
     await page.waitForSelector('#tg-token');
 
     await page.fill('#tg-token', 'yanlis');

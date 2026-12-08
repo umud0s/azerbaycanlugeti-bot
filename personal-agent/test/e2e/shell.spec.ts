@@ -119,3 +119,18 @@ describe('görünüş və sürətli əlavə', () => {
     await page.close();
   });
 });
+
+describe('məcburi yenilənmə', () => {
+  it('server yeni versiya bildirəndə ekran bağlanır və «Yenilə» düyməsi çıxır', async () => {
+    const { page, errors } = await newPhone(browser);
+    await login(page, srv.url);
+    await page.waitForTimeout(300);
+    expect(await page.$('#updwall')).toBeNull(); // eyni versiya: heç nə çıxmır
+    await page.route('**/api/health', (r) => r.fulfill({ json: { ok: true, version: 'yeni-versiya' } }));
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await page.waitForSelector('#updwall #upd-go');
+    expect(await page.textContent('#updwall h2')).toBe('Yeni versiya hazırdır');
+    expect(errors).toEqual([]);
+    await page.close();
+  });
+});

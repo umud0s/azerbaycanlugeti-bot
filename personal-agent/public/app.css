@@ -390,3 +390,29 @@ html.nosplash #splash { display: none; }
 .hello .iconbtn { width: 44px; height: 44px; background: rgba(255,255,255,.55); border-color: rgba(0,0,0,.12); color: inherit; }
 .dp-evening .iconbtn { background: rgba(255,255,255,.14); border-color: rgba(255,255,255,.28); }
 @media (prefers-color-scheme: dark) { .dp-morning .iconbtn, .dp-day .iconbtn { background: rgba(255,255,255,.12); border-color: rgba(255,255,255,.25); } }
+
+/* Ayarlar: minimalist qatlanan sətirlər */
+.settings .lh { margin: 26px 0 8px; }
+.setgroup { border: 1.5px solid var(--line); border-radius: 18px; overflow: hidden; background: var(--bg); }
+.setgroup > * + * { border-top: 1px solid var(--line); }
+.setrow, .set > summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; padding: 0 16px; }
+.set > summary { cursor: pointer; list-style: none; }
+.set > summary::-webkit-details-marker { display: none; }
+.set > summary::after { content: ''; width: 8px; height: 8px; border-right: 2px solid var(--mute); border-bottom: 2px solid var(--mute); transform: rotate(-45deg); margin-left: 4px; flex: none; transition: transform .15s; }
+.set[open] > summary::after { transform: rotate(45deg); }
+.set .st, .setrow .st { font-size: 17px; font-weight: 700; flex: 1; }
+.set .sv { font-size: var(--ts); font-weight: 700; color: var(--mute); }
+.setbody { padding: 4px 16px 18px; display: flex; flex-direction: column; gap: 12px; }
+.setbody p { margin: 0; font-size: 15px; line-height: 1.45; color: var(--mute); font-weight: 600; }
+.setbody p b, .setbody p .num { color: var(--ink); }
+.setbody .btn { padding: 12px; font-size: var(--tb); }
+.swt { min-height: 36px; padding: 0 14px; border-radius: 999px; font-size: var(--ts); font-weight: 800; background: var(--soft); border: 1.5px solid var(--line); color: var(--mute); }
+.swt.on { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+
+/* məcburi yenilənmə */
+#updwall { position: fixed; inset: 0; z-index: 200; display: flex; align-items: center; justify-content: center; padding: 24px; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(6px); }
+.updcard { width: 100%; max-width: 360px; display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; }
+.updcard img { border-radius: 24px; }
+.updcard h2 { margin: 0; font-size: var(--t3); font-weight: 800; }
+.updcard p { margin: 0; color: var(--mute); font-weight: 600; }
+.updcard .btn { width: 100%; margin-top: 8px; }

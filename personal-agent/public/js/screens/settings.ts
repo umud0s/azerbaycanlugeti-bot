@@ -18,6 +18,20 @@ const device = (ua: string): string => {
 type UserRow = { id: string; name: string; owner: boolean };
 type AiInfo = { connected: boolean; masked: string | null };
 
+/** Açıq qalan bölmələr yenidən çəkiləndə də açıq qalsın. */
+const openSet = new Set<string>();
+document.addEventListener('toggle', (e) => {
+  const d = e.target as HTMLElement;
+  if (d instanceof HTMLDetailsElement && d.dataset.set) { if (d.open) openSet.add(d.dataset.set); else openSet.delete(d.dataset.set); }
+}, true);
+
+/** Köhnə «panel» mətnini sakit, qatlanan sətrə çevirir: başlıq + vəziyyət, toxunanda açılır. */
+function fold(id: string, title: string, status: string, panel: string, forceOpen = false): string {
+  const inner = panel.replace(/^<div class="panel[^"]*"[^>]*><h2>[\s\S]*?<\/h2>/, '').replace(/<\/div>\s*$/, '');
+  const open = forceOpen || openSet.has(id);
+  return `<details class="set" data-set="${id}"${open ? ' open' : ''}><summary><span class="st">${esc(title)}</span><span class="sv">${esc(status)}</span></summary><div class="setbody">${inner}</div></details>`;
+}
+
 export async function settingsView(): Promise<string> {
   const [s, ai, si, om] = await Promise.all([api<TgStatus>('GET', '/settings/telegram'), api<AiInfo>('GET', '/settings/ai'), api<SecInfo>('GET', '/settings/security'), api<{ connected: boolean }>('GET', '/settings/omdb')]);
   const omHtml = om.connected
@@ -101,18 +115,15 @@ export async function settingsView(): Promise<string> {
       <div class="btns"><button class="btn main" data-act="tg-test">Test mesajı göndər</button></div>
       <div class="btns"><button class="btn danger" data-act="tg-remove">Telegramı ayır</button></div></div>`;
   }
-  return `<div class="screen"><div class="top"><button class="back" data-go="">${ICON_BACK}Ana səhifə</button></div>
+  const group = (label: string, rows: string[]) => `<p class="lh">${label}</p><div class="setgroup">${rows.filter(Boolean).join('')}</div>`;
+  const lastLogin = si.logins[0];
+  const soundRow = `<div class="setrow"><span class="st">Səs effektləri</span><button class="swt${soundOn() ? ' on' : ''}" data-act="snd-toggle" aria-pressed="${soundOn()}">${soundOn() ? 'Səs açıqdır' : 'Səs bağlıdır'}</button></div>`;
+  return `<div class="screen settings"><div class="top"><button class="back" data-go="">${ICON_BACK}Ana səhifə</button></div>
     <div class="head2"><h1>Ayarlar</h1></div>
-    <div class="panel" style="margin-top:14px"><h2>Səs effektləri</h2>
-      <p>Düymələrə toxunanda, yadda saxlayanda, siləndə və xəta olanda səs çıxır. Telefonun zəng səsi sönülüdürsə, səslər eşidilməz.</p>
-      <div class="btns"><button class="btn ${soundOn() ? 'main' : 'alt'}" data-act="snd-toggle" aria-pressed="${soundOn()}">${soundOn() ? 'Səs açıqdır' : 'Səs bağlıdır'}</button></div></div>
-    <div style="margin-top:14px">${secHtml}</div>
-    <div style="margin-top:14px">${pushHtml}</div>
-    <div style="margin-top:14px">${body}</div>
-    <div style="margin-top:14px">${aiHtml}</div>
-    <div style="margin-top:14px">${omHtml}</div>
-    ${usersHtml ? `<div style="margin-top:14px">${usersHtml}</div>` : ''}
-    <div style="margin-top:14px;margin-bottom:24px">${logHtml}</div></div>`;
+    ${group('Ümumi', [soundRow, fold('push', 'Telefon bildirişləri', ps === 'on' ? 'Açıq' : ps === 'unsupported' ? 'Dəstəklənmir' : ps === 'denied' ? 'Bloklanıb' : 'Bağlı', pushHtml)])}
+    ${group('Təhlükəsizlik', [fold('sec', 'İki mərhələli giriş', si.twofa ? 'Açıq' : 'Bağlı', secHtml, !!sec), usersHtml ? fold('usr', 'İstifadəçilər', '', usersHtml) : '', fold('log', 'Giriş jurnalı', lastLogin ? fmtDateTime(lastLogin.at) : '', logHtml)])}
+    ${group('Bağlantılar', [fold('tg', 'Telegram', s.connected && s.linked ? 'Bağlı' : s.connected ? 'Son addım' : 'Bağlı deyil', body), fold('ai', 'Qəbz oxuma', ai.connected ? 'Aktiv' : 'Açar yoxdur', aiHtml), fold('om', 'Film reytinqi', om.connected ? 'Aktiv' : 'Açar yoxdur', omHtml)])}
+    <div style="height:24px"></div></div>`;
 }
 
 /** Ayarlar ekranındakı düymələr. Tanınan düymə idisə true qaytarır. */

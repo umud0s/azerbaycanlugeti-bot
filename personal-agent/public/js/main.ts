@@ -8,8 +8,10 @@ import { settingsView, handleSettingsClick } from './screens/settings.js';
 import { closeSheet, esc, toast, openQuick } from './ui.js';
 import { play, unlockAudio } from './sound.js';
 import { registerWorker } from './push.js';
+import { watchUpdates } from './update.js';
 
 void registerWorker();
+watchUpdates();
 
 const app = document.getElementById('app')!;
 let renderToken = 0;
