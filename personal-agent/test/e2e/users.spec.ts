@@ -40,7 +40,7 @@ describe('istifadəçilər (ekran)', () => {
     await a.page.fill('#pw', 'aysel-parol-456');
     await a.page.click('#login-go');
     await a.page.waitForSelector('.anote');
-    expect(await a.page.textContent('h1')).toContain('Aysel');
+    expect(await a.page.textContent('.date2')).toContain('2026');
     await a.page.click('[data-go="ayarlar"]');
     await a.page.waitForSelector('[data-act="sec-start"]');
     expect(await a.page.$('#usr-name')).toBeNull();

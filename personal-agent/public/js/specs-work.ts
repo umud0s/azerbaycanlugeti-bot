@@ -8,7 +8,7 @@ import { toast } from './ui.js';
 import type { Spec, Field } from './types.js';
 
 const TASK_STATUS: Record<string, [string, '' | 'done' | 'wait' | 'late']> = {
-  planned: ['Planlanıb', 'wait'], doing: ['Davam edir', ''], waiting: ['Gözləyir', 'wait'], done: ['Bitib', 'done'], late: ['Gecikib', 'late'],
+  planned: ['Planlanıb', 'wait'], doing: ['Davam edir', ''], waiting: ['Gözləyir', 'wait'], done: ['Tamamlanıb', 'done'], late: ['Gecikib', 'late'],
 };
 const REPEAT_TEXT: Record<string, string> = { daily: 'hər gün', weekly: 'hər həftə', monthly: 'hər ay' };
 const isOverdue = (t: any): boolean => t.status !== 'done' && !!t.due_at && t.due_at < new Date().toISOString();

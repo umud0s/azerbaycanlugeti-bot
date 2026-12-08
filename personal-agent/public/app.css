@@ -275,7 +275,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 .chart text { font-size: 11px; fill: var(--mute); font-weight: 600; }
 
 /* --- «Bu gün» ana ekranı, alt naviqasiya və Maliyyə paneli --- */
-.today { padding-bottom: 96px; }
+.today { padding-bottom: 110px; }
 .hello h1 { font-size: 22px; }
 .anote { display: flex; flex-direction: column; gap: 6px; width: 100%; text-align: left; background: var(--ink); color: var(--bg); border-radius: 18px; padding: 16px 18px; margin: 10px 0 4px; }
 .anote .lab { font-size: var(--ts); font-weight: 800; letter-spacing: .08em; text-transform: uppercase; opacity: .7; }
@@ -302,9 +302,13 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 .mstrip b { font-size: 20px; font-weight: 800; }
 .mstrip svg { width: 22px; height: 22px; flex: none; }
 .bad { color: var(--alert); }
-.tabs { position: fixed; left: 0; right: 0; bottom: 0; display: flex; background: var(--bg); border-top: 1px solid var(--line); padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); z-index: 20; }
-.tab { flex: 1; text-align: center; justify-content: center; min-height: 48px; font-size: 14px; font-weight: 800; color: var(--mute); border-radius: 12px; }
-.tab.on { color: var(--ink); background: var(--soft); }
+.tabs { position: fixed; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; background: var(--bg); border-top: 1px solid var(--line); padding: 10px 10px calc(10px + env(safe-area-inset-bottom)); z-index: 20; }
+.tab { min-height: 56px; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 15px; font-weight: 800; color: var(--ink); background: var(--soft); border: 1.5px solid var(--line); border-radius: 14px; box-shadow: 0 2px 0 var(--line); }
+.tab:active { transform: translateY(2px); box-shadow: none; }
+.tab.on { color: var(--accent-ink); background: var(--ink); border-color: var(--ink); box-shadow: 0 2px 0 #03211a; }
+.date2 { margin: 0; display: flex; flex-direction: column; gap: 2px; }
+.date2 b { font-size: 26px; font-weight: 800; }
+.date2 span { font-size: var(--tb); font-weight: 700; color: var(--mute); }
 .bento { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
 .tile { display: flex; flex-direction: column; gap: 4px; text-align: left; padding: 14px; border-radius: 16px; background: var(--soft); min-width: 0; }
 .tile.wide { grid-column: 1 / -1; }
@@ -316,4 +320,4 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 .tile .trend { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .spark { width: 45%; height: 36px; flex: none; }
 .spark path { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
-.screen:has(+ .tabs) { padding-bottom: 96px; }
+.screen:has(+ .tabs) { padding-bottom: 110px; }
