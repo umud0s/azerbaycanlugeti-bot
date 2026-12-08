@@ -36,6 +36,8 @@ taskFields.splice(5, 0, { key: 'repeat', label: 'Təkrar', kind: 'select', optio
 taskFields.push({ key: 'contact_id', label: 'Müştəri', kind: 'ref', options: contactOpts }, { key: 'project_id', label: 'Layihə', kind: 'ref', options: projectOpts });
 taskFields[6] = { key: 'remind_before_min', label: 'Xatırlatma', kind: 'ref', options: [['', 'Yoxdur'], ['0', 'Vaxtında'], ['60', '1 saat əvvəl'], ['1440', '1 gün əvvəl']] };
 
+const LOST_REASON: Record<string, string> = { budget: 'Büdcə çatmadı', timing: 'Vaxtı uyğun gəlmədi', silence: 'Cavab vermədilər', fit: 'Uyğun gəlmədi', other: 'Başqa səbəb' };
+const PROP_PILL: Record<string, [string, '' | 'done' | 'wait' | 'late']> = { sent: ['Gözlənilir', 'wait'], talk: ['Danışıqda', ''], won: ['Qazanıldı', 'done'], lost: ['İtirildi', ''] };
 const MEET_STATUS: Record<string, [string, '' | 'done' | 'wait' | 'late']> = { planned: ['Planlanıb', 'wait'], held: ['Keçirilib', 'done'], cancelled: ['Ləğv', ''] };
 const PROJ_STATUS: Record<string, [string, '' | 'done' | 'wait' | 'late']> = { active: ['Aktiv', ''], waiting: ['Gözləyir', 'wait'], done: ['Bitib', 'done'] };
 const MOVIE_STATUS: Record<string, [string, '' | 'done' | 'wait' | 'late']> = { to_watch: ['Baxılacaq', 'wait'], watched: ['Baxılıb', 'done'] };
@@ -169,6 +171,53 @@ export const workSpecs: Spec[] = [
       bar: r.total_q ? { pct: r.share_pct } : undefined,
       pill: r.quiet ? (['Sakit', 'late'] as const) : undefined,
     })),
+  },
+  {
+    id: 'teklifler', parent: 'is', title: 'Təkliflər', addLabel: 'Yeni təklif',
+    load: () => loadLinked('/proposals', ['contacts']),
+    homeText: (d: any[]) => { const n = d.filter((p) => p.status === 'sent' || p.status === 'talk').length; return n ? `${n} açıq təklif` : 'Açıq təklif yoxdur'; },
+    tiles: (d: any[]) => {
+      const open = d.filter((p) => p.status === 'sent' || p.status === 'talk');
+      const won = d.filter((p) => p.status === 'won').length, lost = d.filter((p) => p.status === 'lost').length;
+      return [
+        { k: 'Açıq', v: formatAmount(sum(open.map((p) => p.amount_q))) },
+        { k: 'Ehtimalla', v: formatAmount(sum(open.map((p) => p.weighted_q))) },
+        { k: 'Qazanma', v: won + lost ? `${Math.round((won / (won + lost)) * 100)}%` : '—' },
+      ];
+    },
+    chips: [{ id: 'open', label: 'Açıq' }, { id: 'won', label: 'Qazanılıb' }, { id: 'lost', label: 'İtirilib' }],
+    defaultChip: 'open',
+    rows: (d: any[], chip) => d.filter((p) => chip === 'won' ? p.status === 'won' : chip === 'lost' ? p.status === 'lost' : p.status === 'sent' || p.status === 'talk').map((p) => ({
+      item: p, title: p.title,
+      meta: [
+        p.contact_name && `Müştəri: ${p.contact_name}`,
+        p.status === 'lost' && p.lost_reason && `Səbəb: ${LOST_REASON[p.lost_reason]}`,
+        (p.status === 'sent' || p.status === 'talk') && p.decision_date && `Cavab günü: ${fmtDay(p.decision_date)}`,
+        p.last_price_q && p.status !== 'won' ? `Bu müştəriyə əvvəl: ${formatAmount(p.last_price_q)}` : null,
+      ].filter(Boolean).join(' · ') || 'Cavab günü qoyulmayıb',
+      amount: formatAmount(p.amount_q),
+      pill: p.overdue ? (['Cavab gecikir', 'late'] as const) : PROP_PILL[p.status],
+    })),
+    form: crudForm('/proposals', [
+      { key: 'title', label: 'Təklif', kind: 'text', required: true, placeholder: 'Sayt hazırlanması' },
+      { key: 'amount_q', label: 'Qiymət, ₼', kind: 'money', required: true },
+      { key: 'contact_id', label: 'Müştəri', kind: 'ref', options: contactOpts },
+      { key: 'decision_date', label: 'Cavab gözlənilən gün', kind: 'date' },
+      { key: 'status', label: 'Vəziyyət', kind: 'select', options: [['sent', 'Cavab gözlənilir'], ['talk', 'Danışıqdadır'], ['won', 'Qazanıldı'], ['lost', 'İtirildi']] },
+      { key: 'note', label: 'Qeyd', kind: 'text' },
+    ], 'Yeni təklif', 'Təklifi düzəlt'),
+    actions: (p) => (p.status === 'won' || p.status === 'lost') ? [{
+      label: 'Yenidən aç', fields: [],
+      run: async () => { await api('PATCH', `/proposals/${p.id}`, { status: 'sent' }); },
+    }] : [
+      ...(p.status === 'sent' ? [{ label: 'Danışıqdadır', fields: [], run: async () => { await api('PATCH', `/proposals/${p.id}`, { status: 'talk' }); } }] : []),
+      { label: 'Qazanıldı', fields: [], run: async () => { await api('PATCH', `/proposals/${p.id}`, { status: 'won' }); } },
+      {
+        label: 'İtirildi',
+        fields: [{ key: 'lost_reason', label: 'Səbəb', kind: 'select', required: true, options: Object.entries(LOST_REASON) as [string, string][] }],
+        run: async (v) => { await api('PATCH', `/proposals/${p.id}`, { status: 'lost', lost_reason: v.lost_reason }); },
+      },
+    ],
   },
   {
     id: 'layiheler', parent: 'is', title: 'Layihələr', addLabel: 'Yeni layihə',

@@ -4,7 +4,7 @@ import { bakuToday, fmtDay } from '../time.js';
 
 const DAYS = ['Bazar', 'Bazar ertəsi', 'Çərşənbə axşamı', 'Çərşənbə', 'Cümə axşamı', 'Cümə', 'Şənbə'];
 
-type Item = { kind: 'task' | 'meeting' | 'med' | 'payment' | 'contact'; id: number | null; time: string | null; title: string; sub: string; flag: 'late' | 'conflict' | 'due' | null; go: string };
+type Item = { kind: 'task' | 'meeting' | 'med' | 'payment' | 'contact' | 'proposal'; id: number | null; time: string | null; title: string; sub: string; flag: 'late' | 'conflict' | 'due' | null; go: string };
 type Ritual = { focus: string | null; focus_done: boolean; mood: 'good' | 'ok' | 'tired' | null };
 type Today = {
   period: 'morning' | 'day' | 'evening';

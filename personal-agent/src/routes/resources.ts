@@ -5,6 +5,7 @@ import { registerCrud, text, reqText, moneyQ, type ResourceSpec } from './crud.j
 import { nextOccurrence } from '../work/recurrence.js';
 import { findConflicts, buildCalendar } from '../work/calendar.js';
 import { bakuDay } from '../money/dates.js';
+import { isOpen, weighted } from '../finance/pipeline.js';
 
 const optText = text().nullish();
 const pct = z.number().int().min(0).max(100);
@@ -64,6 +65,45 @@ const makeSpecs = (db: Db, now: () => Date): ResourceSpec[] => [
         meetings_n: one('SELECT COUNT(*) AS n FROM meetings WHERE contact_id = ?').n,
         open_tasks_n: one("SELECT COUNT(*) AS n FROM tasks WHERE contact_id = ? AND status != 'done'").n,
         paid_q: (db.prepare("SELECT COALESCE(SUM(amount_q),0) AS n FROM transactions WHERE contact_id = ? AND kind = 'income' AND status = 'done'").get(c.id) as { n: number }).n,
+      };
+    },
+  },
+  {
+    path: 'proposals', table: 'proposals', searchFields: ['title', 'note'], orderBy: "status IN ('won','lost'), decision_date IS NULL, decision_date, id DESC",
+    create: z.object({
+      title: reqText(), contact_id: refId, amount_q: moneyQ,
+      status: z.enum(['sent', 'talk', 'won', 'lost']).optional(),
+      sent_at: dateText.nullish(), decision_date: dateText.nullish(),
+      lost_reason: z.enum(['budget', 'timing', 'silence', 'fit', 'other']).nullish(), note: optText,
+    }),
+    /** Yeni təklifin göndərilmə tarixi bu gündür; bağlananda bağlanma tarixi yazılır, açılanda silinir. */
+    prepare: (data, existing) => {
+      const out = { ...data };
+      const today = bakuDay(now().toISOString());
+      if (!existing && !out.sent_at) out.sent_at = today;
+      if (out.status !== undefined && out.status !== existing?.status) {
+        const closing = out.status === 'won' || out.status === 'lost';
+        out.closed_at = closing ? today : null;
+        if (out.status !== 'lost') out.lost_reason = null;
+      }
+      return { data: out };
+    },
+    decorate: (p) => {
+      const today = bakuDay(now().toISOString());
+      const open = isOpen(p.status as string);
+      const c = p.contact_id ? db.prepare('SELECT name FROM contacts WHERE id = ?').get(p.contact_id) as { name: string } | undefined : undefined;
+      // Bu müştəriyə əvvəl hansı qiymət deyilib: ən son qazanılmış təklif, yoxdursa ən son daxil olmuş ödəniş.
+      let last_price_q: number | null = null;
+      if (p.contact_id) {
+        const w = db.prepare("SELECT amount_q FROM proposals WHERE contact_id = ? AND status = 'won' AND id != ? ORDER BY closed_at DESC, id DESC LIMIT 1").get(p.contact_id, p.id) as { amount_q: number } | undefined;
+        const i = db.prepare("SELECT amount_q FROM transactions WHERE contact_id = ? AND kind = 'income' AND status = 'done' ORDER BY at DESC LIMIT 1").get(p.contact_id) as { amount_q: number } | undefined;
+        last_price_q = w?.amount_q ?? i?.amount_q ?? null;
+      }
+      const dd = p.decision_date as string | null;
+      const days_to_decision = open && dd ? Math.round((Date.parse(`${dd}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000) : null;
+      return {
+        ...p, contact_name: c?.name ?? null, weighted_q: open ? weighted(p.status as string, p.amount_q as number) : 0,
+        days_to_decision, overdue: days_to_decision !== null && days_to_decision < 0, last_price_q,
       };
     },
   },

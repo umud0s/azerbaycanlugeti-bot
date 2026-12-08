@@ -8,6 +8,7 @@ import { bakuDay, bakuMonth, periodRange, nextDueDate, type Period } from '../mo
 import { DEBT_CATEGORIES, PAY_TYPES, type PayType } from '../debts.js';
 import { materializeRecurring, type Recurring } from '../money/recurring.js';
 import { goalPlan } from '../finance/goals.js';
+import { weighted } from '../finance/pipeline.js';
 import { rangeSummary, expenseByCategory } from '../money/reports.js';
 
 type Row = Record<string, unknown>;
@@ -279,6 +280,12 @@ export function registerFinance(app: FastifyInstance, db: Db, now: () => Date = 
   });
 
   // ---- hesabatlar ----
+  /** Təsdiqlənmiş gözlənilən gəlir ilə açıq təkliflərin ehtimalla çəkilmiş dəyəri ayrı göstərilir. */
+  const pipelineSummary = () => {
+    const confirmed = one<{ n: number }>("SELECT COALESCE(SUM(amount_q),0) AS n FROM transactions WHERE kind = 'income' AND status = 'expected'")!.n;
+    const open = all<{ status: string; amount_q: number }>("SELECT status, amount_q FROM proposals WHERE status IN ('sent','talk')");
+    return { confirmed_q: confirmed, weighted_q: open.reduce((s, p) => s + weighted(p.status, p.amount_q), 0), open_n: open.length };
+  };
   /** Seçilmiş dövrün əməliyyatları Excel-də açılan CSV faylı kimi. */
   app.get('/api/reports/export', async (req, reply) => {
     const q = req.query as { period?: string };
@@ -327,6 +334,7 @@ export function registerFinance(app: FastifyInstance, db: Db, now: () => Date = 
     return {
       period, from, to, ...rangeSummary(txs, from, to),
       byCategory: expenseByCategory(txs, from, to), balance_q, forecast30_q: forecast30(today, balance_q, upcoming),
+      pipeline: pipelineSummary(),
     };
   });
 }

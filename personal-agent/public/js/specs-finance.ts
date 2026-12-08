@@ -311,6 +311,10 @@ export const financeSpecs: Spec[] = [
       { k: 'Xalis', v: `${d.net_q > 0 ? '+' : ''}${formatAmount(d.net_q)}`, alert: d.net_q < 0 },
     ],
     rows: (d) => [
+      ...(d.pipeline && (d.pipeline.confirmed_q || d.pipeline.open_n) ? [
+        { item: null, title: 'Təsdiqlənmiş gözlənilən gəlir', meta: 'Hesabda «gözlənilir» yazılmış gəlirlər', amount: formatAmount(d.pipeline.confirmed_q) },
+        { item: null, title: 'Təkliflərdən ehtimal olunan', meta: `${d.pipeline.open_n} açıq təklif, mərhələyə görə çəkilib. Bu proqnozdur, gəlir deyil`, amount: formatAmount(d.pipeline.weighted_q) },
+      ] : []),
       { item: null, title: 'Yığım norması', meta: 'Gəlirin neçə faizi qalır', amount: d.savingsRate === null ? '—' : `${d.savingsRate}%` },
       { item: null, title: 'Cari qalıq', meta: 'Bütün hesablar', amount: formatAmount(d.balance_q) },
       { item: null, title: 'Növbəti 30 gün üçün proqnoz', meta: 'Gözlənilən gəlir, xərc və ödənişlər nəzərə alınıb', amount: formatAmount(d.forecast30_q) },

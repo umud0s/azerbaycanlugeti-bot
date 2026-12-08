@@ -12,7 +12,7 @@ import { bakuHm, owedNow } from '../telegram/reminders.js';
 import { getRitual } from './extras.js';
 
 export type TodayItem = {
-  kind: 'task' | 'meeting' | 'med' | 'payment' | 'contact';
+  kind: 'task' | 'meeting' | 'med' | 'payment' | 'contact' | 'proposal';
   id: number | null;
   time: string | null;
   title: string;
@@ -72,6 +72,12 @@ export function buildToday(db: Db, now: Date) {
     .filter((x) => x.since >= x.c.remind_days)
     .sort((a, b) => b.since - a.since).slice(0, 3);
   for (const { c, since } of stale) items.push({ kind: 'contact', id: c.id, time: null, title: c.name, sub: `Əlaqə · ${since} gündür yazılmayıb`, flag: 'due', go: 'elaqeler' });
+
+  const props = db.prepare("SELECT id, title, decision_date FROM proposals WHERE status IN ('sent','talk') AND decision_date IS NOT NULL AND decision_date <= ? ORDER BY decision_date").all(today) as { id: number; title: string; decision_date: string }[];
+  for (const p of props.slice(0, 3)) {
+    const n = diffDays(p.decision_date, today);
+    items.push({ kind: 'proposal', id: p.id, time: null, title: p.title, sub: n === 0 ? 'Təklif · cavab günü bu gündür, yazın' : `Təklif · cavab ${n} gün gecikib`, flag: n > 0 ? 'late' : 'due', go: 'teklifler' });
+  }
 
   const rank = (i: TodayItem) => (i.flag === 'late' ? 0 : i.time ? 1 : 2);
   items.sort((a, b) => rank(a) - rank(b) || (a.time ?? '99').localeCompare(b.time ?? '99'));

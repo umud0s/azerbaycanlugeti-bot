@@ -445,3 +445,4 @@ html.nosplash #splash { display: none; }
 @media (prefers-reduced-motion: reduce) { #splash blockquote { animation: none; } }
 a.swt { display: inline-flex; align-items: center; text-decoration: none; }
 .tab svg { width: 28px; height: 28px; }
+.trow .dot.k-proposal { background: #d98a1f; border-color: #d98a1f; }

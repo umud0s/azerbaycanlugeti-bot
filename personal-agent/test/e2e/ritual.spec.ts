@@ -152,3 +152,33 @@ describe('müştəri qazancı və məqsədli yığım', () => {
     await page.close();
   });
 });
+
+describe('təkliflər', () => {
+  it('təklif yaradılır, əvvəlki qiymət görünür, itirmə səbəbi yazılır, qazanılan ayrı süzgəcdə olur', async () => {
+    const { url, db } = await server('2026-12-08T08:00:00Z');
+    db.prepare("INSERT INTO accounts (name) VALUES ('Nağd')").run();
+    db.prepare("INSERT INTO contacts (name) VALUES ('Aygün')").run();
+    db.prepare("INSERT INTO transactions (account_id, kind, amount_q, at, contact_id) VALUES (1,'income',90000,'2026-11-01T10:00:00Z',1)").run();
+    const { page, errors } = await newPhone(browser);
+    await login(page, url);
+    await page.goto(`${url}#teklifler`);
+    await page.waitForSelector('[data-add]');
+    await page.click('[data-add]');
+    await page.fill('#f_0', 'Sayt hazırlanması');
+    await page.fill('#f_1', '1500');
+    await page.selectOption('#f_2', { label: 'Aygün' });
+    await page.click('[data-sheet-save]');
+    await page.waitForSelector('.item');
+    expect(await page.textContent('.item .m')).toContain('Bu müştəriyə əvvəl: 900');
+    await page.click('.item');
+    await page.click('[data-sheet-extra="2"]');
+    await page.selectOption('#f_0', 'budget');
+    await page.click('[data-sheet-save]');
+    await page.waitForFunction(() => !document.querySelector('.item'));
+    await page.click('[data-chip="lost"]');
+    await page.waitForSelector('.item');
+    expect(await page.textContent('.item .m')).toContain('Səbəb: Büdcə çatmadı');
+    expect(errors).toEqual([]);
+    await page.close();
+  });
+});
