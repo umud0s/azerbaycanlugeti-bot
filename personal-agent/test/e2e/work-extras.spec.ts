@@ -12,7 +12,7 @@ async function leaf(page: Page, section: string, id: string) {
   await page.click(`[data-go="${id}"]`);
   await page.waitForSelector('.head3');
 }
-const home = async (page: Page) => { await page.evaluate(() => { location.hash = ''; }); await page.waitForSelector('.card1'); };
+const home = async (page: Page) => { await page.evaluate(() => { location.hash = ''; }); await page.waitForSelector('.tabs'); };
 const tomorrowLocal = (hm: string) => {
   const d = new Date(Date.now() + 36 * 3600_000);
   return `${new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Baku' }).format(d)}T${hm}`;

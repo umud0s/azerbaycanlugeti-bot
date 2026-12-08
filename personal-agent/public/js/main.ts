@@ -54,7 +54,7 @@ const keyRelease = () => { if (keyHeld) { keyHeld = false; play('keyup'); } };
 document.addEventListener('pointerup', keyRelease);
 document.addEventListener('pointercancel', keyRelease);
 function clickSound(el: HTMLElement): void {
-  if (el.closest('.card1, [data-row], [data-add], [data-top], [data-logout]')) return; // öz səsi var
+  if (el.closest('.card1, [data-done], [data-row], [data-add], [data-top], [data-logout]')) return; // öz səsi var
   if (el.closest('[data-owl]')) play('hoot');
   else if (el.closest('.back')) play('back');
   else if (el.closest('[data-chip]')) play('tick');
@@ -65,6 +65,12 @@ document.addEventListener('click', (e) => {
   if (el.closest('#sheetwrap')) return;
   clickSound(el);
   if (el.closest('[data-logout]')) { void api('POST', '/logout').then(() => showLogin(app, start)); return; }
+  const done = el.closest<HTMLElement>('[data-done]');
+  if (done) {
+    done.classList.add('on');
+    void api('PATCH', `/tasks/${done.dataset.done}`, { status: 'done' }).then(() => render(), (e) => toast(errorText(e)));
+    return;
+  }
   const go = el.closest<HTMLElement>('[data-go]');
   if (go?.classList.contains('card1')) {
     // Böyük kart düymə kimi basılır, sonra açılır.

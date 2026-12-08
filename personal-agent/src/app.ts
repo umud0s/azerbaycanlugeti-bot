@@ -13,6 +13,7 @@ import type { OmdbFactory } from './media/omdb.js';
 import { registerPush } from './routes/push.js';
 import type { PushSender } from './push/index.js';
 import { registerSmart } from './routes/smart.js';
+import { registerToday } from './routes/today.js';
 import type { AiFactory } from './ai/anthropic.js';
 
 export type Deps = { config: Config; db: Db; telegram?: TgFactory; ai?: AiFactory; now?: () => Date; push?: PushSender; omdb?: OmdbFactory };
@@ -27,6 +28,7 @@ export function buildApp(deps: Deps): FastifyInstance {
   registerMedia(app, deps.db, deps.omdb);
   registerPush(app, deps.db, deps.push);
   registerSmart(app, deps.db, { ai: deps.ai, now: deps.now });
+  registerToday(app, deps.db, deps.now);
   app.get('/api/health', async () => ({ ok: true }));
   if (fs.existsSync(deps.config.publicDir)) {
     app.register(fastifyStatic, { root: deps.config.publicDir });

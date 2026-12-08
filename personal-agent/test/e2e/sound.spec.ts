@@ -29,7 +29,7 @@ describe('səs effektləri', () => {
     let n = afterLogin;
     const grew = async (label: string) => { const c = await count(page); expect(c, label).toBeGreaterThan(n); n = c; };
 
-    await page.click('.card1'); await page.waitForSelector('.card2'); await grew('böyük düymə');
+    await page.click('.tab[data-go="is"]'); await page.waitForSelector('.card2'); await grew('alt naviqasiya');
     await page.click('.card2'); await page.waitForSelector('[data-add]'); await grew('kiçik kart');
     await page.click('[data-add]'); await page.waitForSelector('#sheetwrap .sheet'); await grew('panel açılır');
     await page.fill('[data-key="title"]', 'Səs yoxlaması');
@@ -56,9 +56,9 @@ describe('səs effektləri', () => {
     await page.waitForFunction(() => document.querySelector('[data-act="snd-toggle"]')?.textContent?.includes('bağlıdır'));
     const muted = await count(page);
     await page.click('.back');
-    await page.waitForSelector('.card1');
+    await page.waitForSelector('.tabs');
     await page.click('.owl-sm');
-    await page.click('.card1');
+    await page.click('.tab[data-go="is"]');
     await page.waitForSelector('.card2');
     expect(await count(page)).toBe(muted); // söndürülmüşdür: heç bir yeni səs yoxdur
     // seçim yadda qalır
@@ -66,41 +66,18 @@ describe('səs effektləri', () => {
     await page.close();
   });
 
-  it('bayquş ana səhifədə yuxarıda mərkəzdədir; böyük kart basılanda və buraxılanda klaviatura səsi çıxır', async () => {
+  it('bayquş ana səhifədə yuxarıda mərkəzdədir, agent qeydindən yuxarıdadır', async () => {
     const { page } = await newPhone(browser);
-    await spyAudio(page);
     await login(page, srv.url);
     await page.waitForSelector('.owl-sm');
     const r = await page.evaluate(() => {
       const o = document.querySelector('.owl-sm')!.getBoundingClientRect();
-      const c = document.querySelector('.card1')!.getBoundingClientRect();
+      const c = document.querySelector('.anote')!.getBoundingClientRect();
       return { off: Math.abs(o.left + o.width / 2 - innerWidth / 2), above: o.bottom <= c.top, top: o.top };
     });
     expect(r.off).toBeLessThan(2);
     expect(r.above).toBe(true);
     expect(r.top).toBeLessThan(200);
-
-    const box = (await (await page.$('.card1'))!.boundingBox())!;
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-    const n0 = await count(page);
-    await page.mouse.down();
-    const n1 = await count(page);
-    expect(n1).toBeGreaterThan(n0); // basılma: «klak»
-    await page.mouse.up();
-    expect(await count(page)).toBeGreaterThan(n1); // buraxılma: «tık»
-    await page.waitForSelector('.card2');
-    await page.close();
-  });
-  it('İş sözündəki nöqtə kəsilmir: başlığın qutusu nöqtəni də əhatə edir', async () => {
-    const { page } = await newPhone(browser);
-    await login(page, srv.url);
-    const r = await page.evaluate(() => {
-      const h = document.querySelector('.card1 h2')!;
-      const cs = getComputedStyle(h);
-      return { text: h.textContent, pad: parseFloat(cs.paddingTop), size: parseFloat(cs.fontSize) };
-    });
-    expect(r.text).toBe('İş');
-    expect(r.pad / r.size).toBeGreaterThanOrEqual(0.15);
     await page.close();
   });
 });

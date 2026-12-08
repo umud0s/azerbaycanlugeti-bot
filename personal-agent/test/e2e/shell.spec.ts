@@ -16,11 +16,13 @@ describe('app shell', () => {
     await page.waitForFunction(() => document.querySelector('#login-err')?.textContent?.includes('Parol səhvdir'));
     await page.close();
   });
-  it('after login shows exactly three big cards', async () => {
+  it('after login shows the Today screen with four tabs', async () => {
     const { page, errors } = await newPhone(browser);
     await login(page, srv.url);
-    const titles = await page.$$eval('.card1 h2', (els) => els.map((e) => e.textContent));
-    expect(titles).toEqual(['İş', 'Maliyyə', 'Şəxsi']);
+    const tabs = await page.$$eval('.tab', (els) => els.map((e) => e.textContent));
+    expect(tabs).toEqual(['Bu gün', 'İş', 'Maliyyə', 'Şəxsi']);
+    expect(await page.$eval('.tab.on', (e) => e.textContent)).toBe('Bu gün');
+    expect(await page.$eval('.anote .atext', (e) => e.textContent)).toContain('heç nə');
     expect(errors).toEqual([]);
     await page.close();
   });
@@ -45,22 +47,21 @@ describe('app shell', () => {
     expect(last).toBeGreaterThan(140);
     await page.close();
   });
-  it('colors are emerald and ivory', async () => {
+  it('background is ivory and the agent note is emerald', async () => {
     const { page } = await newPhone(browser);
     await login(page, srv.url);
-    const c = await page.evaluate(() => ({ bg: getComputedStyle(document.body).backgroundColor, card: getComputedStyle(document.querySelector('.card1')!).backgroundImage }));
+    const c = await page.evaluate(() => ({ bg: getComputedStyle(document.body).backgroundColor, note: getComputedStyle(document.querySelector('.anote')!).backgroundColor }));
     expect(c.bg).toBe('rgb(251, 248, 236)');
-    expect(c.card).toContain('rgb(10, 63, 48)'); // düymənin gövdə rəngi (gradientin ortası)
+    expect(c.note).toBe('rgb(10, 63, 48)');
     await page.close();
   });
-  it('big card is a pressed key before it opens', async () => {
+  it('Maliyyə shows the bento panel above the sub cards', async () => {
     const { page } = await newPhone(browser);
     await login(page, srv.url);
-    const before = await page.evaluate(() => getComputedStyle(document.querySelector('.card1')!).transform);
-    await page.click('.card1');
-    expect(await page.evaluate(() => document.querySelector('.card1')?.classList.contains('pressed'))).toBe(true);
-    await page.waitForSelector('.card2');
-    expect(before).not.toBe('none'); // havada duran düymə (üçölçülü meyil)
+    await page.click('.tab[data-go="maliyye"]');
+    await page.waitForSelector('.bento');
+    expect(await page.$$eval('.bento .tile', (e) => e.length)).toBeGreaterThanOrEqual(3);
+    expect(await page.$eval('.tab.on', (e) => e.textContent)).toBe('Maliyyə');
     await page.close();
   });
   it('login shows the owl above the title, centered', async () => {
@@ -82,7 +83,7 @@ describe('app shell', () => {
     const { page } = await newPhone(browser);
     await login(page, srv.url);
     await page.reload();
-    await page.waitForSelector('.card1');
+    await page.waitForSelector('.tabs');
     expect(PASSWORD.length).toBeGreaterThan(5);
     await page.close();
   });

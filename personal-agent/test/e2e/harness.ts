@@ -47,5 +47,5 @@ export async function login(page: Page, url: string): Promise<void> {
   await page.goto(url);
   await page.fill('#pw', PASSWORD);
   await page.click('#login-go');
-  await page.waitForSelector('.card1');
+  await page.waitForSelector('.tabs');
 }

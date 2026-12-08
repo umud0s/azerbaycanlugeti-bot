@@ -135,3 +135,30 @@ export function closeSheet(quiet = false): void {
   w.remove();
   if (!quiet) play('close');
 }
+
+/** Qəpiklə yazılmış məbləğ → «1 234,50 ₼» (bütövdürsə qəpiksiz). */
+export function fmtQ(q: number): string {
+  const neg = q < 0;
+  const abs = Math.abs(q);
+  const whole = Math.floor(abs / 100);
+  const frac = abs % 100;
+  const w = String(whole).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+  return `${neg ? '−' : ''}${w}${frac ? `,${String(frac).padStart(2, '0')}` : ''} ₼`;
+}
+
+export const TABS: { id: string; label: string }[] = [
+  { id: '', label: 'Bu gün' }, { id: 'is', label: 'İş' }, { id: 'maliyye', label: 'Maliyyə' }, { id: 'sexsi', label: 'Şəxsi' },
+];
+/** Alt naviqasiya: aktiv bölmə `active` ilə seçilir. */
+export function tabBar(active: string): string {
+  return `<nav class="tabs" aria-label="Bölmələr">${TABS.map((t) => `<button class="tab${t.id === active ? ' on' : ''}" data-go="${t.id}"${t.id === active ? ' aria-current="page"' : ''}>${t.label}</button>`).join('')}</nav>`;
+}
+
+/** Qalıq proqnozu üçün kiçik xətt qrafiki (SVG yolu). */
+export function sparkline(points: number[], w = 120, h = 36): string {
+  if (points.length < 2) return '';
+  const min = Math.min(...points); const max = Math.max(...points);
+  const span = max - min || 1;
+  const d = points.map((p, i) => `${i ? 'L' : 'M'}${((i / (points.length - 1)) * w).toFixed(1)} ${(h - 3 - ((p - min) / span) * (h - 6)).toFixed(1)}`).join('');
+  return `<svg class="spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true"><path d="${d}"/></svg>`;
+}

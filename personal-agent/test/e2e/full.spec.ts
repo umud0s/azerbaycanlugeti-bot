@@ -11,7 +11,7 @@ async function toHome(page: import('playwright').Page) {
   await page.click('.back');
   await page.waitForSelector('.card2');
   await page.click('.back');
-  await page.waitForSelector('.card1');
+  await page.waitForSelector('.anote');
 }
 
 describe('full pass', () => {
@@ -56,14 +56,16 @@ describe('full pass', () => {
 
     // Ana səhifə real vəziyyəti göstərir
     await toHome(page);
-    await page.waitForSelector('.card1');
-    const subs = await page.$$eval('.card1 .sub', (e) => e.map((x) => x.textContent ?? ''));
-    expect(subs[0]).toContain('1 açıq');
-    expect(subs[1]).toContain('2 143'); // 2180 − 37
-    expect(subs[2]).toContain('1 film');
+    await page.waitForSelector('.mstrip');
+    expect((await page.$eval('.mstrip', (e) => e.textContent ?? '')).replace(/\u00a0/g, ' ')).toContain('2 143'); // 2180 − 37
+    await page.click('.tab[data-go="sexsi"]');
+    await page.waitForSelector('.card2');
+    expect(await page.$$eval('.card2 .sub', (e) => e.map((x) => x.textContent ?? '').join(' '))).toContain('1 film');
 
+    await page.click('.tab[data-go=""]');
+    await page.waitForSelector('.anote');
     await page.reload();
-    await page.waitForSelector('.card1');
+    await page.waitForSelector('.anote');
 
     await page.click('[data-logout]');
     await page.waitForSelector('#login-go');

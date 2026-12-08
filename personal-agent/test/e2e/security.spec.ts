@@ -38,7 +38,7 @@ describe('iki mərhələli giriş (ekran)', () => {
     await fresh.page.waitForSelector('#code', { state: 'visible' });
     await fresh.page.fill('#code', totpAt(secret, Math.floor(Date.now() / 30_000) + 1));
     await fresh.page.click('#login-go');
-    await fresh.page.waitForSelector('.card1');
+    await fresh.page.waitForSelector('.tabs');
     await fresh.page.close();
   });
 });
