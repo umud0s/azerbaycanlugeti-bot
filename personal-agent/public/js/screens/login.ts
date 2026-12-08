@@ -3,7 +3,7 @@ import { esc } from '../ui.js';
 
 export function showLogin(root: HTMLElement, onDone: () => void): void {
   root.innerHTML = `<div class="screen login">
-    <img class="owl" src="/icons/icon-512.png" width="132" height="132" alt="" decoding="async">
+    <img class="owl" src="/owl.svg" width="132" height="132" alt="" decoding="async">
     <h1>Bayquş</h1><p id="login-lead">Davam etmək üçün parolu yazın.</p>
     <div class="field"><label for="pw">Parol</label><input id="pw" type="password" autocomplete="current-password"></div>
     <div class="field" id="code-field" hidden><label for="code">Təsdiq kodu</label><input id="code" inputmode="numeric" autocomplete="one-time-code" autocapitalize="off" spellcheck="false" placeholder="6 rəqəm və ya bərpa kodu"></div>

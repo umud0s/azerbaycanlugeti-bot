@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" width="160" height="160">
+<style>
+  .bg { fill: #0a3f30; }
+  .face, .body, .lid { fill: #f3ecd2; }
+  .wing { fill: #d9cb98; }
+  .gold { fill: #dcc88f; }
+  .dark { fill: #0a3f30; }
+  .belly { fill: none; stroke: #0a3f30; stroke-width: 3; stroke-linecap: round; opacity: .35; }
+  .owl { transform-box: fill-box; transform-origin: 50% 100%; animation: rise .9s cubic-bezier(.2,.9,.3,1.25) both; }
+  .head { transform-box: fill-box; transform-origin: 50% 100%; animation: tilt 5s ease-in-out 1.2s infinite; }
+  .lid { transform-box: fill-box; transform-origin: 50% 0; transform: scaleY(0); animation: blink 4.2s ease-in-out 1.6s infinite; }
+  .pupils { animation: look 6s ease-in-out 1.4s infinite; }
+  .wl, .wr { transform-box: fill-box; transform-origin: 50% 0; animation: flap 5s ease-in-out 1.2s infinite; }
+  .wr { animation-delay: 1.35s; }
+  @keyframes rise { from { opacity: 0; transform: translateY(18px) scale(.86); } to { opacity: 1; transform: none; } }
+  @keyframes tilt { 0%, 100% { transform: rotate(0); } 30% { transform: rotate(-5deg); } 65% { transform: rotate(4deg); } }
+  @keyframes blink { 0%, 92%, 100% { transform: scaleY(0); } 95.5% { transform: scaleY(1); } }
+  @keyframes look { 0%, 100% { transform: translateX(0); } 35% { transform: translateX(-2.5px); } 70% { transform: translateX(2.5px); } }
+  @keyframes flap { 0%, 88%, 100% { transform: rotate(0); } 94% { transform: rotate(-7deg); } }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; } .owl { opacity: 1; } }
+</style>
+<rect class="bg" width="160" height="160" rx="36"/>
+<g class="owl">
+  <ellipse class="body" cx="80" cy="112" rx="38" ry="40"/>
+  <g class="wl"><ellipse class="wing" cx="46" cy="112" rx="10" ry="26" transform="rotate(8 46 112)"/></g>
+  <g class="wr"><ellipse class="wing" cx="114" cy="112" rx="10" ry="26" transform="rotate(-8 114 112)"/></g>
+  <path class="belly" d="M64 104q16 10 32 0M62 118q18 11 36 0M66 132q14 8 28 0"/>
+  <rect class="gold" x="64" y="148" width="10" height="6" rx="3"/>
+  <rect class="gold" x="86" y="148" width="10" height="6" rx="3"/>
+  <g class="head">
+    <path class="face" d="M40 44 L46 14 L68 34Z"/>
+    <path class="face" d="M120 44 L114 14 L92 34Z"/>
+    <ellipse class="face" cx="80" cy="68" rx="46" ry="40"/>
+    <circle class="dark" cx="62" cy="68" r="19"/>
+    <circle class="dark" cx="98" cy="68" r="19"/>
+    <circle class="gold" cx="62" cy="68" r="13"/>
+    <circle class="gold" cx="98" cy="68" r="13"/>
+    <g class="pupils">
+      <circle class="dark" cx="62" cy="68" r="6"/>
+      <circle class="dark" cx="98" cy="68" r="6"/>
+      <circle class="face" cx="59.5" cy="65.5" r="2"/>
+      <circle class="face" cx="95.5" cy="65.5" r="2"/>
+    </g>
+    <circle class="lid" cx="62" cy="68" r="19.5"/>
+    <circle class="lid" cx="98" cy="68" r="19.5"/>
+    <path class="gold" d="M73 80 L87 80 L80 95Z"/>
+  </g>
+</g>
+</svg>

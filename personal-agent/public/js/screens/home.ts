@@ -1,5 +1,5 @@
 import { api } from '../api.js';
-import { esc, ICON_ARROW, fmtQ, tabBar } from '../ui.js';
+import { esc, ICON_ARROW, ICON_GEAR, ICON_LOGOUT, fmtQ, tabBar } from '../ui.js';
 import { bakuToday, fmtDay } from '../time.js';
 
 const DAYS = ['Bazar', 'Bazar ertəsi', 'Çərşənbə axşamı', 'Çərşənbə', 'Cümə axşamı', 'Cümə', 'Şənbə'];
@@ -39,9 +39,8 @@ export async function homeView(): Promise<string> {
   const money = t.money
     ? `<button class="mstrip" data-go="maliyye"><span><span class="lab">Ümumi qalıq</span><b class="num">${esc(fmtQ(t.money.balance_q))}</b></span><span class="${t.money.first_negative ? 'bad' : ''}"><span class="lab">30 gündən sonra</span><b class="num">${esc(fmtQ(t.money.end_balance_q))}</b></span>${ICON_ARROW}</button>`
     : '';
-  return `<div class="screen today"><div class="hello dp-${t.period}"><img class="owl-sm" data-owl="1" src="/icons/icon-192.png" width="84" height="84" alt="Bayquş" decoding="async"><p class="date2"><span class="per">${PERIOD[t.period]}</span><b>${esc(fmtDay(today))} ${today.slice(0, 4)}</b><span>${DAYS[dow]}</span></p></div>
+  return `<div class="screen today"><div class="topbar"><button class="iconbtn" data-go="ayarlar" aria-label="Ayarlar" title="Ayarlar">${ICON_GEAR}</button><button class="iconbtn" data-logout="1" aria-label="Çıxış" title="Çıxış">${ICON_LOGOUT}</button></div><div class="hello dp-${t.period}"><img class="owl-sm" data-owl="1" src="/owl.svg" width="84" height="84" alt="Bayquş" decoding="async"><p class="date2"><span class="per">${PERIOD[t.period]}</span><b>${esc(fmtDay(today))} ${today.slice(0, 4)}</b><span>${DAYS[dow]}</span></p></div>
     <button class="anote" data-go="${esc(t.note.go)}"><span class="lab">Bayquş deyir</span><span class="atext">${esc(t.note.text)}</span></button>
     ${evening}<p class="lh">Bu gün</p><div class="tlist">${list}</div>
-    ${money}
-    <p class="note"><button class="more" data-go="ayarlar">Ayarlar</button> &nbsp; <button class="more" data-logout="1">Çıxış</button></p></div>${tabBar('')}`;
+    ${money}</div>${tabBar('')}`;
 }

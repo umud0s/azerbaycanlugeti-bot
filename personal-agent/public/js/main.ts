@@ -13,6 +13,19 @@ void registerWorker();
 
 const app = document.getElementById('app')!;
 let renderToken = 0;
+
+// Açılış ekranı: animasiyalı bayquş. İlk ekran hazır olandan sonra (ən azı 1,3 san.) yavaşca itir.
+const splash = document.getElementById('splash');
+const splashStart = performance.now();
+let splashDone = false;
+function hideSplash(): void {
+  if (!splash || splashDone) return;
+  splashDone = true;
+  const el = splash;
+  const run = () => { el.classList.add('gone'); setTimeout(() => el.remove(), 600); };
+  if (document.documentElement.classList.contains('nosplash')) { el.remove(); return; }
+  setTimeout(run, Math.max(0, 1300 - (performance.now() - splashStart)));
+}
 let pendingAdd = '';
 
 async function render(): Promise<void> {
@@ -29,9 +42,10 @@ async function render(): Promise<void> {
     app.innerHTML = html;
     window.scrollTo(0, location.hash === lastHash ? y : 0);
     lastHash = location.hash;
+    hideSplash();
     if (pendingAdd && pendingAdd === h) { const id = pendingAdd; pendingAdd = ''; openAddForm(id); }
   } catch (e) {
-    if (token === renderToken) app.innerHTML = `<div class="screen"><p class="err">${esc(errorText(e))}</p></div>`;
+    if (token === renderToken) { app.innerHTML = `<div class="screen"><p class="err">${esc(errorText(e))}</p></div>`; hideSplash(); }
   }
 }
 let lastHash = '';
@@ -40,7 +54,7 @@ function start(): void {
   void render();
 }
 
-setAuthHandler(() => { closeSheet(); showLogin(app, start); });
+setAuthHandler(() => { closeSheet(); showLogin(app, start); hideSplash(); });
 window.addEventListener('hashchange', () => { closeSheet(); void render(); });
 document.addEventListener('keydown', (e) => {
   const t = e.target as HTMLElement;
