@@ -59,7 +59,10 @@ export async function leafView(id: string, onChange: () => void): Promise<string
   h += `<div class="head3"><h1>${esc(spec.title)}</h1></div>`;
   const tiles = spec.tiles(d);
   if (tiles.length) h += `<div class="tiles" style="margin-top:12px">${tiles.map((t) => `<div class="tile${t.alert ? ' alert' : ''}"><div class="k">${esc(t.k)}</div><div class="v num">${esc(t.v)}</div></div>`).join('')}</div>`;
-  if (spec.topActions?.length) h += `<div class="top-actions">${spec.topActions.map((a, i) => `<button class="btn alt small" data-top="${i}">${esc(a.label)}</button>`).join('')}</div>`;
+  if (spec.topActions?.length || spec.download) {
+    const dl = spec.download?.(chip);
+    h += `<div class="top-actions">${(spec.topActions ?? []).map((a, i) => `<button class="btn alt small" data-top="${i}">${esc(a.label)}</button>`).join('')}${dl ? `<a class="btn alt small" href="${esc(dl.href)}" download>${esc(dl.label)}</a>` : ''}</div>`;
+  }
   if (spec.chips) {
     h += `<div class="chips" style="margin-top:14px" role="group" aria-label="Süzgəc">${spec.chips.map((c) => `<button class="chip" data-chip="${esc(c.id)}" aria-pressed="${c.id === chip}">${esc(c.label)}</button>`).join('')}</div>`;
   }

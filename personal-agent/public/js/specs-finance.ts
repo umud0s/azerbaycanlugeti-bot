@@ -304,6 +304,7 @@ export const financeSpecs: Spec[] = [
     reloadOnChip: true, defaultChip: 'month',
     chips: [{ id: 'week', label: 'Həftə' }, { id: 'month', label: 'Ay' }, { id: 'year', label: 'İl' }],
     load: (chip) => api<any>('GET', `/reports/summary?period=${chip || 'month'}`),
+    download: (chip) => ({ href: `/api/reports/export?period=${chip || 'month'}`, label: 'Excel faylı yüklə' }),
     homeText: (d) => `Bu ay xalis ${d.net_q >= 0 ? '+' : ''}${formatAmount(d.net_q)}`,
     tiles: (d) => [
       { k: 'Gəlir', v: formatAmount(d.income_q) }, { k: 'Xərc', v: formatAmount(d.expense_q) },

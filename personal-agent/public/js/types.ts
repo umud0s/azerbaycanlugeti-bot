@@ -53,6 +53,8 @@ export type Spec = {
   /** «Tarixçə» düyməsi: bağlı qeydlərin oxunaqlı siyahısı (müştərinin görüşləri, layihənin tapşırıqları). */
   history?: (item: any, d: any) => Promise<{ sections: { h: string; lines: string[] }[] }>;
   topActions?: ActionDef[];
+  /** Siyahının yanında «Fayl yüklə» keçidi; cari süzgəcə uyğun ünvan və fayl adı. */
+  download?: (chip: string) => { href: string; label: string };
   /** Çiplərdən sonra, siyahıdan əvvəl göstərilən hazır HTML (təqvim şəbəkəsi, qrafik). Mətn escape olunmuş olmalıdır. */
   extra?: (d: any, chip: string) => string;
 };

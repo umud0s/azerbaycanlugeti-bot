@@ -279,6 +279,32 @@ export function registerFinance(app: FastifyInstance, db: Db, now: () => Date = 
   });
 
   // ---- hesabatlar ----
+  /** Seçilmiş dövrün əməliyyatları Excel-də açılan CSV faylı kimi. */
+  app.get('/api/reports/export', async (req, reply) => {
+    const q = req.query as { period?: string };
+    const period = (q.period ?? 'month') as Period;
+    if (!['week', 'month', 'year'].includes(period)) return reply.code(400).send({ error: 'VALIDATION' });
+    const today = bakuDay(nowIso());
+    const { from, to } = periodRange(period, today);
+    const KIND: Record<string, string> = { income: 'Gəlir', expense: 'Xərc', transfer_out: 'Köçürmə (çıxış)', transfer_in: 'Köçürmə (giriş)' };
+    const rows = all<{ at: string; kind: string; amount_q: number; note: string | null; status: string; category: string | null; account: string }>(
+      `SELECT t.at, t.kind, t.amount_q, t.note, t.status, c.name AS category, a.name AS account
+       FROM transactions t LEFT JOIN categories c ON c.id = t.category_id JOIN accounts a ON a.id = t.account_id ORDER BY t.at`)
+      .filter((r) => { const d = bakuDay(r.at); return d >= from && d <= to; });
+    const cell = (v: string): string => {
+      const s = /^[=+\-@]/.test(v) ? `'${v}` : v;
+      return /[;"\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    };
+    const lines = [['Tarix', 'Növ', 'Kateqoriya', 'Hesab', 'Məbləğ (₼)', 'Qeyd', 'Vəziyyət'].join(';')];
+    for (const r of rows) {
+      lines.push([bakuDay(r.at), KIND[r.kind] ?? r.kind, r.category ?? '', r.account, (r.amount_q / 100).toFixed(2).replace('.', ','), r.note ?? '', r.status === 'expected' ? 'Gözlənilir' : 'Tamamlanıb'].map(cell).join(';'));
+    }
+    reply.header('Content-Type', 'text/csv; charset=utf-8');
+    reply.header('Content-Disposition', `attachment; filename="hesabat-${period}-${from}_${to}.csv"`);
+    reply.header('Cache-Control', 'no-store');
+    return '\ufeff' + lines.join('\r\n');
+  });
+
   app.get('/api/reports/summary', async (req, reply) => {
     const q = req.query as { period?: string; date?: string };
     const period = (q.period ?? 'month') as Period;
