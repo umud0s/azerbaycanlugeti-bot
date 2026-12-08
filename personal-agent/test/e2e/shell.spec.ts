@@ -51,7 +51,7 @@ describe('app shell', () => {
   it('fon tünd göydür, bayquş qeydi şüşə kartdır', async () => {
     const { page } = await newPhone(browser);
     await login(page, srv.url);
-    const c = await page.evaluate(() => ({ bg: getComputedStyle(document.body).backgroundColor, note: getComputedStyle(document.querySelector('.anote')!).backgroundImage }));
+    const c = await page.evaluate(() => ({ bg: getComputedStyle(document.documentElement).backgroundColor, note: getComputedStyle(document.querySelector('.anote')!).backgroundImage }));
     expect(c.bg).toBe('rgb(11, 22, 48)');
     expect(c.note).toContain('linear-gradient');
     await page.close();
@@ -96,7 +96,7 @@ describe('görünüş və sürətli əlavə', () => {
       const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme });
       const page = await ctx.newPage();
       await login(page, srv.url);
-      expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(11, 22, 48)');
+      expect(await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor)).toBe('rgb(11, 22, 48)');
       await ctx.close();
     }
   });
