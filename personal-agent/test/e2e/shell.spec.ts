@@ -48,12 +48,12 @@ describe('app shell', () => {
     expect(last).toBeGreaterThan(140);
     await page.close();
   });
-  it('background is ivory and the agent note is emerald', async () => {
+  it('fon tünd göydür, bayquş qeydi şüşə kartdır', async () => {
     const { page } = await newPhone(browser);
     await login(page, srv.url);
-    const c = await page.evaluate(() => ({ bg: getComputedStyle(document.body).backgroundColor, note: getComputedStyle(document.querySelector('.anote')!).backgroundColor }));
-    expect(c.bg).toBe('rgb(251, 248, 236)');
-    expect(c.note).toBe('rgb(10, 63, 48)');
+    const c = await page.evaluate(() => ({ bg: getComputedStyle(document.body).backgroundColor, note: getComputedStyle(document.querySelector('.anote')!).backgroundImage }));
+    expect(c.bg).toBe('rgb(11, 22, 48)');
+    expect(c.note).toContain('linear-gradient');
     await page.close();
   });
   it('Maliyyə shows the bento panel above the sub cards', async () => {
@@ -91,12 +91,14 @@ describe('app shell', () => {
 });
 
 describe('görünüş və sürətli əlavə', () => {
-  it('tünd rejim telefonun ayarına görə avtomatik keçir', async () => {
-    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: 'dark' });
-    const page = await ctx.newPage();
-    await login(page, srv.url);
-    expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(14, 26, 22)');
-    await ctx.close();
+  it('tətbiq həm açıq, həm tünd sistem rejimində eyni tünd göy görünür', async () => {
+    for (const colorScheme of ['dark', 'light'] as const) {
+      const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme });
+      const page = await ctx.newPage();
+      await login(page, srv.url);
+      expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(11, 22, 48)');
+      await ctx.close();
+    }
   });
   it('ortadakı «+» üç seçim açır, Xərc seçiləndə yeni qeyd forması dərhal gəlir', async () => {
     const { page, errors } = await newPhone(browser);
