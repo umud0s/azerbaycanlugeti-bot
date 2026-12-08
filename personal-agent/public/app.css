@@ -383,3 +383,10 @@ html.nosplash #splash { display: none; }
 .iconbtn svg { width: 24px; height: 24px; }
 .iconbtn:active { transform: scale(.94); }
 .owl-sm { border-radius: 16px; }
+
+/* ikonlar bayquşlu kartın içində, yuxarı sağ küncdə */
+.hello { position: relative; }
+.hello .topbar { position: absolute; top: 10px; right: 10px; min-height: 0; z-index: 1; }
+.hello .iconbtn { width: 44px; height: 44px; background: rgba(255,255,255,.55); border-color: rgba(0,0,0,.12); color: inherit; }
+.dp-evening .iconbtn { background: rgba(255,255,255,.14); border-color: rgba(255,255,255,.28); }
+@media (prefers-color-scheme: dark) { .dp-morning .iconbtn, .dp-day .iconbtn { background: rgba(255,255,255,.12); border-color: rgba(255,255,255,.25); } }
