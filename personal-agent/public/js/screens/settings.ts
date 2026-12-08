@@ -120,7 +120,7 @@ export async function settingsView(): Promise<string> {
   const soundRow = `<div class="setrow"><span class="st">Səs effektləri</span><button class="swt${soundOn() ? ' on' : ''}" data-act="snd-toggle" aria-pressed="${soundOn()}">${soundOn() ? 'Səs açıqdır' : 'Səs bağlıdır'}</button></div>`;
   return `<div class="screen settings"><div class="top"><button class="back" data-go="">${ICON_BACK}Ana səhifə</button></div>
     <div class="head2"><h1>Ayarlar</h1></div>
-    ${group('Ümumi', [soundRow, fold('push', 'Telefon bildirişləri', ps === 'on' ? 'Açıq' : ps === 'unsupported' ? 'Dəstəklənmir' : ps === 'denied' ? 'Bloklanıb' : 'Bağlı', pushHtml)])}
+    ${group('Ümumi', [soundRow, `<div class="setrow"><span class="st">Məlumatları yüklə</span><a class="swt on" href="/api/export" download>Fayl</a></div>`, fold('push', 'Telefon bildirişləri', ps === 'on' ? 'Açıq' : ps === 'unsupported' ? 'Dəstəklənmir' : ps === 'denied' ? 'Bloklanıb' : 'Bağlı', pushHtml)])}
     ${group('Təhlükəsizlik', [fold('sec', 'İki mərhələli giriş', si.twofa ? 'Açıq' : 'Bağlı', secHtml, !!sec), usersHtml ? fold('usr', 'İstifadəçilər', '', usersHtml) : '', fold('log', 'Giriş jurnalı', lastLogin ? fmtDateTime(lastLogin.at) : '', logHtml)])}
     ${group('Bağlantılar', [fold('tg', 'Telegram', s.connected && s.linked ? 'Bağlı' : s.connected ? 'Son addım' : 'Bağlı deyil', body), fold('ai', 'Qəbz oxuma', ai.connected ? 'Aktiv' : 'Açar yoxdur', aiHtml), fold('om', 'Film reytinqi', om.connected ? 'Aktiv' : 'Açar yoxdur', omHtml)])}
     <div style="height:24px"></div></div>`;

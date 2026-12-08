@@ -6,6 +6,7 @@ import { buildMorningReport } from './report.js';
 import { monthlyInsights, insightsText } from '../finance/insights.js';
 import { addMonths } from '../money/dates.js';
 import { pushToAll, listSubs, type PushSender } from '../push/index.js';
+import { weeklyReview, weeklyText } from '../finance/weekly.js';
 import { pollOnce } from './bot.js';
 import { getSetting, setSetting, TG } from './store.js';
 
@@ -38,6 +39,11 @@ export async function runTick(db: Db, client: TgClient | null, now: Date, push?:
   const mins = bakuMinutes(now);
   if (getSetting(db, TG.reportDay) !== today && mins >= REPORT_FROM_MIN && mins < REPORT_UNTIL_MIN) {
     if (await deliver(buildMorningReport(db, now))) setSetting(db, TG.reportDay, today);
+  }
+  // Bazar günü axşam (19:00-dan sonra) həftənin xülasəsi
+  const dow = new Date(`${today}T12:00:00Z`).getUTCDay();
+  if (dow === 0 && mins >= 19 * 60 && mins < REPORT_UNTIL_MIN && getSetting(db, 'tg_week_review') !== today) {
+    if (await deliver(weeklyText(weeklyReview(db, now)))) setSetting(db, 'tg_week_review', today);
   }
   // Ayın 1-də (09:00-dan sonra) keçən ayın xülasəsi
   const insightKey = 'tg_insight_month';

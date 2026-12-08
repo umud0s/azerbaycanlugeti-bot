@@ -2,10 +2,19 @@
 import { api } from './api.js';
 import { formatAmount } from '../../src/money/amount.js';
 import { bakuDay, periodRange } from '../../src/money/dates.js';
-import { fmtDateTime, bakuToday } from './time.js';
+import { fmtDateTime, fmtDay, bakuToday } from './time.js';
 import { crudForm, withBlank, pillFor, sum } from './specs-common.js';
 import { toast } from './ui.js';
-import type { Spec, Field } from './types.js';
+import type { Spec, Field, Opt } from './types.js';
+
+/** Əsas siyahıya bağlı seçimlər (müştəri, layihə) əlavə yüklənir: formadakı seçim siyahıları üçün. */
+const loadLinked = async (path: string, want: ('contacts' | 'projects')[]): Promise<any> => {
+  const [rows, contacts, projects] = await Promise.all([api<any[]>('GET', path), want.includes('contacts') ? api<any[]>('GET', '/contacts') : [], want.includes('projects') ? api<any[]>('GET', '/projects') : []]);
+  return Object.assign(rows, { contacts, projects });
+};
+const contactOpts = (d: any): Opt[] => withBlank((d.contacts ?? []).map((c: any) => [String(c.id), c.name] as Opt));
+const projectOpts = (d: any): Opt[] => withBlank((d.projects ?? []).filter((p: any) => p.status !== 'done').map((p: any) => [String(p.id), p.name] as Opt));
+const nameOf = (list: any[] | undefined, id: number | null | undefined): string => (id ? (list ?? []).find((x) => x.id === id)?.name ?? '' : '');
 
 const TASK_STATUS: Record<string, [string, '' | 'done' | 'wait' | 'late']> = {
   planned: ['Planlanıb', 'wait'], doing: ['Davam edir', ''], waiting: ['Gözləyir', 'wait'], done: ['Tamamlanıb', 'done'], late: ['Gecikib', 'late'],
@@ -24,6 +33,7 @@ const taskFields: Field[] = [
 ];
 // xatırlatma üçün select kimi göstərilir, dəyər tam ədəd kimi oxunur
 taskFields.splice(5, 0, { key: 'repeat', label: 'Təkrar', kind: 'select', options: [['', 'Təkrarlanmır'], ['daily', 'Hər gün'], ['weekly', 'Hər həftə (eyni gün)'], ['monthly', 'Hər ay (eyni gün)']] });
+taskFields.push({ key: 'contact_id', label: 'Müştəri', kind: 'ref', options: contactOpts }, { key: 'project_id', label: 'Layihə', kind: 'ref', options: projectOpts });
 taskFields[6] = { key: 'remind_before_min', label: 'Xatırlatma', kind: 'ref', options: [['', 'Yoxdur'], ['0', 'Vaxtında'], ['60', '1 saat əvvəl'], ['1440', '1 gün əvvəl']] };
 
 const MEET_STATUS: Record<string, [string, '' | 'done' | 'wait' | 'late']> = { planned: ['Planlanıb', 'wait'], held: ['Keçirilib', 'done'], cancelled: ['Ləğv', ''] };
@@ -38,7 +48,7 @@ const selOpts = (m: Record<string, [string, string]>) => Object.entries(m).map((
 export const workSpecs: Spec[] = [
   {
     id: 'tapshiriqlar', parent: 'is', title: 'Tapşırıqlar', addLabel: 'Yeni tapşırıq',
-    load: () => api<any[]>('GET', '/tasks'),
+    load: () => loadLinked('/tasks', ['contacts', 'projects']),
     homeText: (d: any[]) => { const open = d.filter((t) => t.status !== 'done'); return `${open.length} açıq, ${open.filter(isLate).length} gecikən`; },
     tiles: (d: any[]) => {
       const open = d.filter((t) => t.status !== 'done');
@@ -50,18 +60,18 @@ export const workSpecs: Spec[] = [
       ];
     },
     chips: [{ id: '', label: 'Hamısı' }, { id: 'today', label: 'Bu gün' }, { id: 'late', label: 'Gecikən' }, { id: 'done', label: 'Bitən' }],
-    rows: (d: any[], chip) => d
-      .filter((t) => chip === '' ? true : chip === 'done' ? t.status === 'done' : chip === 'late' ? t.status !== 'done' && isLate(t) : t.status !== 'done' && t.due_at && bakuDay(t.due_at) === bakuToday())
-      .map((t) => ({
+    rows: (d: any, chip) => d
+      .filter((t: any) => chip === '' ? true : chip === 'done' ? t.status === 'done' : chip === 'late' ? t.status !== 'done' && isLate(t) : t.status !== 'done' && t.due_at && bakuDay(t.due_at) === bakuToday())
+      .map((t: any) => ({
         item: t, title: t.title,
-        meta: [t.due_at ? fmtDateTime(t.due_at) : 'Tarixsiz', t.assignee && `Təyinat: ${t.assignee}`, t.form && `Forma: ${t.form}`, t.repeat && `↻ ${REPEAT_TEXT[t.repeat]}`].filter(Boolean).join(' · '),
+        meta: [t.due_at ? fmtDateTime(t.due_at) : 'Tarixsiz', t.assignee && `Təyinat: ${t.assignee}`, t.form && `Forma: ${t.form}`, t.repeat && `↻ ${REPEAT_TEXT[t.repeat]}`, nameOf(d.contacts, t.contact_id) && `Müştəri: ${nameOf(d.contacts, t.contact_id)}`, nameOf(d.projects, t.project_id) && `Layihə: ${nameOf(d.projects, t.project_id)}`].filter(Boolean).join(' · '),
         pill: t.status !== 'done' && isLate(t) ? (['Gecikib', 'late'] as const) : pillFor(TASK_STATUS, t.status),
       })),
     form: crudForm('/tasks', taskFields, 'Yeni tapşırıq', 'Tapşırığı düzəlt'),
   },
   {
     id: 'gorushler', parent: 'is', title: 'Görüşlər', addLabel: 'Yeni görüş',
-    load: () => api<any[]>('GET', '/meetings'),
+    load: () => loadLinked('/meetings', ['contacts']),
     homeText: (d: any[]) => { const w = periodRange('week', bakuToday()); return `Bu həftə ${d.filter((m) => m.at && bakuDay(m.at) >= w.from && bakuDay(m.at) <= w.to).length} görüş`; },
     tiles: (d: any[]) => {
       const w = periodRange('week', bakuToday());
@@ -72,9 +82,9 @@ export const workSpecs: Spec[] = [
       ];
     },
     chips: [{ id: '', label: 'Hamısı' }, { id: 'planned', label: 'Planlanıb' }, { id: 'held', label: 'Keçirilib' }, { id: 'cancelled', label: 'Ləğv' }],
-    rows: (d: any[], chip) => d.filter((m) => !chip || m.status === chip).map((m) => ({
+    rows: (d: any, chip) => d.filter((m: any) => !chip || m.status === chip).map((m: any) => ({
       item: m, title: m.topic,
-      meta: [m.at ? fmtDateTime(m.at) : 'Tarixsiz', m.with_whom && `Kiminlə: ${m.with_whom}`, m.place && m.place, m.status === 'held' && (m.result ? `Nəticə: ${m.result}` : 'Nəticə yazılmayıb')].filter(Boolean).join(' · '),
+      meta: [m.at ? fmtDateTime(m.at) : 'Tarixsiz', m.with_whom && `Kiminlə: ${m.with_whom}`, nameOf(d.contacts, m.contact_id) && `Müştəri: ${nameOf(d.contacts, m.contact_id)}`, m.place && m.place, m.status === 'held' && (m.result ? `Nəticə: ${m.result}` : 'Nəticə yazılmayıb')].filter(Boolean).join(' · '),
       pill: m.status === 'held' && !m.result ? (['Nəticə yoxdur', 'late'] as const) : pillFor(MEET_STATUS, m.status),
     })),
     form: {
@@ -86,6 +96,7 @@ export const workSpecs: Spec[] = [
         { key: 'place', label: 'Yer', kind: 'text' },
         { key: 'status', label: 'Status', kind: 'select', options: selOpts(MEET_STATUS) },
         { key: 'result', label: 'Nəticə', kind: 'text' },
+        { key: 'contact_id', label: 'Müştəri', kind: 'ref', options: contactOpts },
       ], 'Yeni görüş', 'Görüşü düzəlt'),
       initial: (item): Record<string, string> => ({ duration_min: String(item?.duration_min ?? 60) }),
       submit: async (values, item) => {
@@ -95,6 +106,45 @@ export const workSpecs: Spec[] = [
           if (hits.length) setTimeout(() => toast(`Diqqət: bu vaxt başqa görüşlə üst-üstə düşür: ${hits.map((h: any) => h.topic).join(', ')}`), 700);
         }
       },
+    },
+  },
+  {
+    id: 'elaqeler', parent: 'is', title: 'Əlaqələr', addLabel: 'Yeni əlaqə',
+    load: () => api<any[]>('GET', '/contacts'),
+    homeText: (d: any[]) => `${d.length} əlaqə`,
+    tiles: (d: any[]) => [
+      { k: 'Cəmi', v: String(d.length) },
+      { k: 'Yazmaq vaxtı', v: String(d.filter((c) => c.overdue).length), alert: d.some((c) => c.overdue) },
+    ],
+    chips: [{ id: '', label: 'Hamısı' }, { id: 'due', label: 'Yazmaq vaxtı' }],
+    rows: (d: any[], chip) => d.filter((c) => !chip || c.overdue).map((c) => ({
+      item: c, title: c.name,
+      meta: [
+        c.company, c.phone,
+        c.last_contact ? `Son əlaqə: ${fmtDay(c.last_contact)} (${c.days_since === 0 ? 'bu gün' : `${c.days_since} gün əvvəl`})` : 'Əlaqə qeyd olunmayıb',
+        c.meetings_n ? `${c.meetings_n} görüş` : null, c.paid_q ? `Ödəniş ${formatAmount(c.paid_q)}` : null, c.open_tasks_n ? `${c.open_tasks_n} açıq tapşırıq` : null,
+      ].filter(Boolean).join(' · '),
+      pill: c.overdue ? (['Yazmaq vaxtı', 'late'] as const) : undefined,
+    })),
+    form: crudForm('/contacts', [
+      { key: 'name', label: 'Ad', kind: 'text', required: true },
+      { key: 'phone', label: 'Telefon', kind: 'text', placeholder: '+994 50 000 00 00' },
+      { key: 'company', label: 'Şirkət', kind: 'text' },
+      { key: 'last_contact', label: 'Son əlaqə', kind: 'date' },
+      { key: 'remind_days', label: 'Yazılmayanda xatırlat', kind: 'ref', options: [['0', 'Xatırlatma yoxdur'], ['14', '2 həftədən sonra'], ['30', '1 aydan sonra'], ['60', '2 aydan sonra'], ['90', '3 aydan sonra']] },
+      { key: 'note', label: 'Qeyd', kind: 'text' },
+    ], 'Yeni əlaqə', 'Əlaqəni düzəlt'),
+    actions: (c) => [{
+      label: 'Əlaqə saxladım', fields: [],
+      run: async () => { await api('PATCH', `/contacts/${c.id}`, { last_contact: bakuToday() }); },
+    }],
+    history: async (c) => {
+      const h = await api<{ meetings: any[]; payments: any[]; tasks: any[] }>('GET', `/contacts/${c.id}/history`);
+      return { sections: [
+        { h: 'Görüşlər', lines: h.meetings.map((m) => `${m.at ? fmtDateTime(m.at) : 'Tarixsiz'} · ${m.topic}${m.status === 'held' ? '' : m.status === 'cancelled' ? ' (ləğv)' : ' (planlanıb)'}${m.result ? ` — ${m.result}` : ''}`) },
+        { h: 'Ödənişlər', lines: h.payments.map((p) => `${fmtDateTime(p.at)} · ${formatAmount(p.amount_q)}${p.note ? ` · ${p.note}` : ''}${p.status === 'expected' ? ' (gözlənilir)' : ''}`) },
+        { h: 'Tapşırıqlar', lines: h.tasks.map((t) => `${t.status === 'done' ? '✓' : '○'} ${t.title}${t.due_at ? ` · ${fmtDateTime(t.due_at)}` : ''}`) },
+      ] };
     },
   },
   {
@@ -121,6 +171,10 @@ export const workSpecs: Spec[] = [
       late: p.profit_q < 0 || (p.budget_q && p.expense_q > p.budget_q),
       pill: pillFor(PROJ_STATUS, p.status), bar: { pct: p.progress },
     })),
+    history: async (p) => {
+      const h = await api<{ tasks: any[] }>('GET', `/projects/${p.id}/history`);
+      return { sections: [{ h: 'Bağlı tapşırıqlar', lines: h.tasks.map((t) => `${t.status === 'done' ? '✓' : '○'} ${t.title}${t.due_at ? ` · ${fmtDateTime(t.due_at)}` : ''}`) }] };
+    },
     form: crudForm('/projects', [
       { key: 'name', label: 'Ad', kind: 'text', required: true },
       { key: 'kind', label: 'Növ', kind: 'select', options: withBlank(['Veb', 'Məhsul', 'Daxili', 'Əməliyyat', 'Satış'].map((x) => [x, x] as [string, string])) },

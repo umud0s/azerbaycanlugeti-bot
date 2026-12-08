@@ -9,9 +9,10 @@ import { planInputs, SMART } from './smart.js';
 import { planDebts } from '../finance/debtplan.js';
 import { getSetting } from '../telegram/store.js';
 import { bakuHm, owedNow } from '../telegram/reminders.js';
+import { getRitual } from './extras.js';
 
 export type TodayItem = {
-  kind: 'task' | 'meeting' | 'med' | 'payment';
+  kind: 'task' | 'meeting' | 'med' | 'payment' | 'contact';
   id: number | null;
   time: string | null;
   title: string;
@@ -65,6 +66,13 @@ export function buildToday(db: Db, now: Date) {
     items.push({ kind: 'payment', id: d.id, time: null, title: d.person, sub: `Borc · ${formatAmount(owedNow(d))} · ${n < 0 ? `${-n} gün gecikib` : inDays(n)}`, flag: n < 0 ? 'late' : 'due', go: 'borclar' });
   }
 
+  const cs = db.prepare('SELECT id, name, last_contact, remind_days, created_at FROM contacts WHERE remind_days > 0').all() as { id: number; name: string; last_contact: string | null; remind_days: number; created_at: string }[];
+  const stale = cs
+    .map((c) => ({ c, since: diffDays(c.last_contact ?? bakuDay(c.created_at), today) }))
+    .filter((x) => x.since >= x.c.remind_days)
+    .sort((a, b) => b.since - a.since).slice(0, 3);
+  for (const { c, since } of stale) items.push({ kind: 'contact', id: c.id, time: null, title: c.name, sub: `Əlaqə · ${since} gündür yazılmayıb`, flag: 'due', go: 'elaqeler' });
+
   const rank = (i: TodayItem) => (i.flag === 'late' ? 0 : i.time ? 1 : 2);
   items.sort((a, b) => rank(a) - rank(b) || (a.time ?? '99').localeCompare(b.time ?? '99'));
 
@@ -88,9 +96,27 @@ export function buildToday(db: Db, now: Date) {
   const spent = (db.prepare("SELECT amount_q, at FROM transactions WHERE kind = 'expense' AND status = 'done'").all() as { amount_q: number; at: string }[]).filter((r) => bakuDay(r.at) === today);
   const summary = { tasks_done: upd('tasks', 'done'), meetings_held: upd('meetings', 'held'), spent_q: spent.reduce((a, r) => a + r.amount_q, 0), spent_n: spent.length };
 
+  const tomorrowDay = addDays(today, 1);
+  const tomorrow: { time: string | null; title: string; kind: 'task' | 'meeting' }[] = [
+    ...tasks.filter((t) => bakuDay(t.due_at) === tomorrowDay).map((t) => ({ time: bakuHm(t.due_at), title: t.title, kind: 'task' as const })),
+    ...meets.filter((m) => bakuDay(m.at) === tomorrowDay).map((m) => ({ time: bakuHm(m.at), title: m.topic, kind: 'meeting' as const })),
+  ].sort((a, b) => (a.time ?? '').localeCompare(b.time ?? ''));
+  const carry = tasks.filter((t) => bakuDay(t.due_at) <= today).length;
+  const panel = buildFinancePanel(db, now);
+  const lastWeight = db.prepare("SELECT value FROM health_metrics WHERE kind = 'weight' ORDER BY at DESC LIMIT 1").get() as { value: number } | undefined;
+  const plan = {
+    daily_spend_q: fc.daily_spend_q,
+    budget: panel.budget ? { name: panel.budget.name, pct: panel.budget.pct, over: panel.budget.over } : null,
+    meds_today: items.filter((i) => i.kind === 'med').length,
+    weight: lastWeight?.value ?? null,
+  };
+
   return {
     today,
     period,
+    ritual: getRitual(db, today),
+    plan,
+    tomorrow: { items: tomorrow.slice(0, 5), total: tomorrow.length, carry },
     summary,
     note,
     items,

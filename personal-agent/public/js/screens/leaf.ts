@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { sectionById, specById } from '../specs.js';
-import { convertValues, esc, ICON_BACK, ICON_PLUS, itemToInputs, openSheet, toast, closeSheet } from '../ui.js';
+import { convertValues, esc, ICON_BACK, ICON_PLUS, itemToInputs, openSheet, openInfo, toast, closeSheet } from '../ui.js';
 import { errorText } from '../api.js';
 import type { ActionDef, RowView, Spec } from '../types.js';
 
@@ -95,7 +95,10 @@ function openForm(item?: any, preset?: Record<string, string>): void {
     values: { ...itemToInputs(f.fields, item), ...(f.initial ? f.initial(item, d) : {}), ...(preset ?? {}) },
     onSubmit: async (raw) => { await f.submit(convertValues(f.fields, raw, item ? 'update' : 'create'), item, d); await done('Yadda saxlanıldı'); },
     onDelete: item && f.remove ? async () => { await f.remove!(item); await done('Silindi'); } : undefined,
-    extra: item && spec.actions ? spec.actions(item, d).map((a) => ({ label: a.label, run: () => { closeSheet(); openAction(a, item); } })) : undefined,
+    extra: item && (spec.actions || spec.history) ? [
+      ...(spec.history ? [{ label: 'Tarixçə', run: () => { void spec.history!(item, d).then((h) => { closeSheet(); openInfo(f.title(item), h.sections); }).catch((e) => toast(errorText(e))); } }] : []),
+      ...(spec.actions ? spec.actions(item, d).map((a) => ({ label: a.label, run: () => { closeSheet(); openAction(a, item); } })) : []),
+    ] : undefined,
   });
 }
 

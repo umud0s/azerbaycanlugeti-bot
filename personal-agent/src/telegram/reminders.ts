@@ -95,6 +95,15 @@ export function dueReminders(db: Db, nowDate: Date): Reminder[] {
   }
   const bills = db.prepare("SELECT id, service, amount_q, due_date FROM bills WHERE status IN ('waiting','late') AND due_date IS NOT NULL").all() as { id: number; service: string; amount_q: number; due_date: string }[];
   for (const b of bills) dayBefore('bill', b.id, b.due_date, (when) => `${when} kommunal ödəniş günüdür: ${b.service}\n${formatAmount(b.amount_q)}`, now, out);
+  // Müştəri: uzun müddətdir əlaqə yoxdursa, bir dəfə (hər «son əlaqə» tarixi üçün) xatırlat; səhər 10:00-dan sonra.
+  if (Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Baku', hour: '2-digit', hourCycle: 'h23' }).format(nowDate)) >= 10) {
+    const cs = db.prepare('SELECT id, name, last_contact, remind_days, created_at FROM contacts WHERE remind_days > 0').all() as { id: number; name: string; last_contact: string | null; remind_days: number; created_at: string }[];
+    for (const c of cs) {
+      const base = c.last_contact ?? bakuDay(c.created_at);
+      const since = Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${base}T00:00:00Z`)) / 86_400_000);
+      if (since >= c.remind_days) out.push({ key: `contact:${c.id}:${base}`, text: `${c.name} ilə ${since} gündür əlaqə yoxdur.\nBir mesaj yazmaq və ya zəng etmək vaxtıdır.` });
+    }
+  }
   const sent = db.prepare('SELECT 1 FROM sent_notifications WHERE key = ?');
   return out.filter((r) => !sent.get(r.key));
 }

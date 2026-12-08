@@ -128,6 +128,17 @@ export function openSheet(o: SheetOpts): void {
   w.querySelector<HTMLElement>('input,select')?.focus();
 }
 
+/** Yalnız oxumaq üçün pəncərə: başlıq və bölmələr. */
+export function openInfo(title: string, sections: { h: string; lines: string[] }[]): void {
+  closeSheet(true);
+  const w = document.createElement('div');
+  w.id = 'sheetwrap';
+  play('open');
+  w.innerHTML = `<div class="scrim" data-sheet-scrim="1"><div class="sheet" role="dialog" aria-label="${esc(title)}"><h2>${esc(title)}</h2>${sections.map((s) => `<div class="infosec"><p class="lh">${esc(s.h)}</p>${s.lines.length ? s.lines.map((l) => `<p class="infoline">${esc(l)}</p>`).join('') : '<p class="infoline mute">Hələ yoxdur.</p>'}</div>`).join('')}<button class="btn alt" data-sheet-close="1">Bağla</button></div></div>`;
+  document.body.appendChild(w);
+  w.addEventListener('click', (e) => { const t = e.target as HTMLElement; if (t.dataset.sheetScrim || t.closest('[data-sheet-close]')) closeSheet(); });
+}
+
 /** quiet: yeni panel açılanda köhnənin bağlanma səsi çıxmasın. */
 export function closeSheet(quiet = false): void {
   const w = document.getElementById('sheetwrap');

@@ -14,8 +14,8 @@ const accOpts = (d: any): Opt[] => d.accounts.map((a: any) => [String(a.id), a.n
 const catOpts = (kind: 'income' | 'expense') => (d: any): Opt[] => withBlank(d.categories.filter((c: any) => c.kind === kind).map((c: any) => [String(c.id), c.name] as Opt));
 const accName = (d: any, id: number) => d.accounts.find((a: any) => a.id === id)?.name ?? '';
 const loadBase = async () => {
-  const [accounts, categories, projects] = await Promise.all([api<any[]>('GET', '/accounts'), api<any[]>('GET', '/categories'), api<any[]>('GET', '/projects')]);
-  return { accounts, categories, projects };
+  const [accounts, categories, projects, contacts] = await Promise.all([api<any[]>('GET', '/accounts'), api<any[]>('GET', '/categories'), api<any[]>('GET', '/projects'), api<any[]>('GET', '/contacts')]);
+  return { accounts, categories, projects, contacts };
 };
 const firstAccount = (d: any) => String(d.accounts[0]?.id ?? '');
 
@@ -36,6 +36,7 @@ function txSpec(kind: 'income' | 'expense'): Spec {
     accountField(),
     { key: 'project_id', label: 'Layihə', kind: 'ref', options: (d: any): Opt[] => withBlank((d.projects ?? []).filter((p: any) => p.status !== 'done').map((p: any) => [String(p.id), p.name] as Opt)) },
     { key: 'at', label: 'Tarix və saat', kind: 'datetime', required: true },
+    ...(income ? [{ key: 'contact_id', label: 'Müştəri', kind: 'ref', options: (d: any): Opt[] => withBlank((d.contacts ?? []).map((c: any) => [String(c.id), c.name] as Opt)) } as Field] : []),
   ];
   const sign = income ? '+' : '−';
   return {
@@ -57,14 +58,14 @@ function txSpec(kind: 'income' | 'expense'): Spec {
     topActions: income ? undefined : [{ label: 'Qəbz şəkli', fields: [], run: async () => {}, prefill: (d) => scanReceiptToForm(d) }],
     rows: (d, chip) => d.txs.filter((t: any) => !chip || String(t.category_id) === chip || (chip === 'expected' && t.status === 'expected')).map((t: any) => ({
       item: t, title: t.note || t.category_name || (income ? 'Gəlir' : 'Xərc'),
-      meta: [fmtDateTime(t.at), t.category_name, t.project_name && `Layihə: ${t.project_name}`, accName(d, t.account_id)].filter(Boolean).join(' · '),
+      meta: [fmtDateTime(t.at), t.category_name, t.project_name && `Layihə: ${t.project_name}`, t.contact_name && `Müştəri: ${t.contact_name}`, accName(d, t.account_id)].filter(Boolean).join(' · '),
       amount: `${sign}${formatAmount(t.amount_q)}`,
       pill: t.status === 'expected' ? (['Gözlənilir', 'wait'] as const) : undefined,
     })),
     form: {
       title: (item) => (item ? (income ? 'Gəliri düzəlt' : 'Xərci düzəlt') : income ? 'Yeni gəlir' : 'Yeni xərc'),
       fields,
-      initial: (item, d): Record<string, string> => item ? { note: item.note ?? '', amount_q: qToInput(item.amount_q), category_id: String(item.category_id ?? ''), project_id: String(item.project_id ?? ''), account_id: String(item.account_id), at: bakuLocal(item.at) } : { account_id: firstAccount(d), at: bakuNowLocal() },
+      initial: (item, d): Record<string, string> => item ? { note: item.note ?? '', amount_q: qToInput(item.amount_q), category_id: String(item.category_id ?? ''), project_id: String(item.project_id ?? ''), contact_id: String(item.contact_id ?? ''), account_id: String(item.account_id), at: bakuLocal(item.at) } : { account_id: firstAccount(d), at: bakuNowLocal() },
       submit: async (values, item) => {
         if (item) await api('PATCH', `/transactions/${item.id}`, values);
         else await api('POST', '/transactions', { ...values, kind });

@@ -4,12 +4,14 @@ import type { Db } from '../db/index.js';
 import { registerCrud, text, reqText, moneyQ, type ResourceSpec } from './crud.js';
 import { nextOccurrence } from '../work/recurrence.js';
 import { findConflicts, buildCalendar } from '../work/calendar.js';
+import { bakuDay } from '../money/dates.js';
 
 const optText = text().nullish();
 const pct = z.number().int().min(0).max(100);
 
 const dateText = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const isoText = z.string().refine((v) => !Number.isNaN(Date.parse(v)));
+const refId = z.number().int().positive().nullish();
 const repeatEnum = z.enum(['daily', 'weekly', 'monthly']);
 
 const makeSpecs = (db: Db, now: () => Date): ResourceSpec[] => [
@@ -19,6 +21,7 @@ const makeSpecs = (db: Db, now: () => Date): ResourceSpec[] => [
       title: reqText(), due_at: optText, assignee: optText, form: optText,
       status: z.enum(['planned', 'doing', 'waiting', 'done', 'late']).optional(),
       remind_before_min: z.number().int().min(0).max(100000).nullish(), repeat: repeatEnum.nullish(),
+      contact_id: refId, project_id: refId,
     }),
     /** Təkrarlanan tapşırıq «bitib» olanda bağlanmır: növbəti vaxta keçir. Tarixsiz təkrar mənasızdır. */
     prepare: (data, existing) => {
@@ -36,8 +39,33 @@ const makeSpecs = (db: Db, now: () => Date): ResourceSpec[] => [
     create: z.object({
       topic: reqText(), at: optText, with_whom: optText, place: optText,
       status: z.enum(['planned', 'held', 'cancelled']).optional(), result: optText,
-      duration_min: z.number().int().min(5).max(1440).optional(),
+      duration_min: z.number().int().min(5).max(1440).optional(), contact_id: refId,
     }),
+    /** Müştəri ilə görüş keçirilibsə, «son əlaqə» tarixi avtomatik yenilənir. */
+    after: (m) => {
+      if (m.status === 'held' && m.contact_id && m.at) {
+        db.prepare('UPDATE contacts SET last_contact = ?, updated_at = strftime(\'%Y-%m-%dT%H:%M:%fZ\',\'now\') WHERE id = ? AND (last_contact IS NULL OR last_contact < ?)').run(bakuDay(m.at as string), m.contact_id as number, bakuDay(m.at as string));
+      }
+    },
+  },
+  {
+    path: 'contacts', table: 'contacts', searchFields: ['name', 'phone', 'company', 'note'], orderBy: 'name COLLATE NOCASE',
+    create: z.object({
+      name: reqText(), phone: optText, company: optText, note: optText,
+      last_contact: dateText.nullish(), remind_days: z.number().int().min(0).max(365).optional(),
+    }),
+    decorate: (c) => {
+      const one = (sql: string) => db.prepare(sql).get(c.id) as { n: number };
+      const today = bakuDay(now().toISOString());
+      const since = c.last_contact ? Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${c.last_contact}T00:00:00Z`)) / 86_400_000) : null;
+      return {
+        ...c, days_since: since,
+        overdue: (c.remind_days as number) > 0 && (since === null ? false : since >= (c.remind_days as number)),
+        meetings_n: one('SELECT COUNT(*) AS n FROM meetings WHERE contact_id = ?').n,
+        open_tasks_n: one("SELECT COUNT(*) AS n FROM tasks WHERE contact_id = ? AND status != 'done'").n,
+        paid_q: (db.prepare("SELECT COALESCE(SUM(amount_q),0) AS n FROM transactions WHERE contact_id = ? AND kind = 'income' AND status = 'done'").get(c.id) as { n: number }).n,
+      };
+    },
   },
   {
     path: 'projects', table: 'projects', searchFields: ['name', 'kind'], orderBy: 'id DESC',

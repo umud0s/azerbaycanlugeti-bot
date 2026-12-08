@@ -50,6 +50,8 @@ export type Spec = {
   rows: (d: any, chip: string) => RowView[];
   form?: FormDef;
   actions?: (item: any, d: any) => ActionDef[];
+  /** «Tarixçə» düyməsi: bağlı qeydlərin oxunaqlı siyahısı (müştərinin görüşləri, layihənin tapşırıqları). */
+  history?: (item: any, d: any) => Promise<{ sections: { h: string; lines: string[] }[] }>;
   topActions?: ActionDef[];
   /** Çiplərdən sonra, siyahıdan əvvəl göstərilən hazır HTML (təqvim şəbəkəsi, qrafik). Mətn escape olunmuş olmalıdır. */
   extra?: (d: any, chip: string) => string;

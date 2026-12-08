@@ -1,7 +1,7 @@
 import { api, setAuthHandler, errorText } from './api.js';
 import { SECTIONS, SPECS } from './specs.js';
 import { showLogin } from './screens/login.js';
-import { homeView } from './screens/home.js';
+import { homeView, handleHomeClick } from './screens/home.js';
 import { sectionView } from './screens/section.js';
 import { leafView, handleLeafClick, openAddForm } from './screens/leaf.js';
 import { settingsView, handleSettingsClick } from './screens/settings.js';
@@ -16,7 +16,7 @@ watchUpdates();
 const app = document.getElementById('app')!;
 let renderToken = 0;
 
-// Açılış ekranı: animasiyalı bayquş. İlk ekran hazır olandan sonra (ən azı 1,3 san.) yavaşca itir.
+// Açılış ekranı: animasiyalı bayquş. İlk ekran hazır olandan sonra (sözü oxumaq üçün ən azı 2,8 san.) yavaşca itir.
 const splash = document.getElementById('splash');
 const splashStart = performance.now();
 let splashDone = false;
@@ -26,7 +26,7 @@ function hideSplash(): void {
   const el = splash;
   const run = () => { el.classList.add('gone'); setTimeout(() => el.remove(), 600); };
   if (document.documentElement.classList.contains('nosplash')) { el.remove(); return; }
-  setTimeout(run, Math.max(0, 1300 - (performance.now() - splashStart)));
+  setTimeout(run, Math.max(0, (document.getElementById('splash-quote')?.textContent ? 2800 : 1300) - (performance.now() - splashStart)));
 }
 let pendingAdd = '';
 
@@ -103,6 +103,7 @@ document.addEventListener('click', (e) => {
     return;
   }
   if (go) { location.hash = go.dataset.go!; return; }
+  if (handleHomeClick(el, () => void render())) return;
   if (handleSettingsClick(el, () => void render())) return;
   if (!handleLeafClick(el)) return;
 });

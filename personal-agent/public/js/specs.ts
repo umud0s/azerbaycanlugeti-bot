@@ -10,7 +10,7 @@ export const specById = (id: string): Spec | undefined => SPECS.find((s) => s.id
 
 export type Section = { id: string; title: string; cls: string; lead: string; kids: string[] };
 export const SECTIONS: Section[] = [
-  { id: 'is', title: 'İş', cls: 'c-dark', lead: 'Tapşırıqlar, görüşlər və layihələr bir yerdə.', kids: ['tapshiriqlar', 'gorushler', 'teqvim', 'layiheler'] },
+  { id: 'is', title: 'İş', cls: 'c-dark', lead: 'Tapşırıqlar, görüşlər, əlaqələr və layihələr bir yerdə.', kids: ['tapshiriqlar', 'gorushler', 'elaqeler', 'teqvim', 'layiheler'] },
   {
     id: 'maliyye', title: 'Maliyyə', cls: 'c-accent', lead: 'Gəlir, xərc, borc, hesab və öhdəliklərin tam uçotu.',
     kids: ['hesablar', 'gelirler', 'xercler', 'borclar', 'kommunal', 'daimi', 'budce', 'yigim', 'hesabatlar', 'proqnoz', 'borcplani', 'analiz'],

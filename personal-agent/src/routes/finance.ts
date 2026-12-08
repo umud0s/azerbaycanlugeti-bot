@@ -25,10 +25,10 @@ export function registerFinance(app: FastifyInstance, db: Db): void {
   const all = <T = Row>(sql: string, ...p: unknown[]) => db.prepare(sql).all(...(p as never[])) as T[];
   const categoryId = (name: string, kind: 'income' | 'expense') =>
     one<{ id: number }>('SELECT id FROM categories WHERE name = ? AND kind = ?', name, kind)?.id ?? null;
-  const addTx = (t: { account_id: number; kind: Tx['kind']; amount_q: number; category_id?: number | null; note?: string | null; at: string; status?: string; recurring_id?: number | null; transfer_group_id?: string | null; project_id?: number | null }) =>
+  const addTx = (t: { account_id: number; kind: Tx['kind']; amount_q: number; category_id?: number | null; note?: string | null; at: string; status?: string; recurring_id?: number | null; transfer_group_id?: string | null; project_id?: number | null; contact_id?: number | null }) =>
     Number(db.prepare(
-      'INSERT INTO transactions(account_id,kind,amount_q,category_id,note,at,status,recurring_id,transfer_group_id,project_id) VALUES(?,?,?,?,?,?,?,?,?,?)',
-    ).run(t.account_id, t.kind, t.amount_q, t.category_id ?? null, t.note ?? null, t.at, t.status ?? 'done', t.recurring_id ?? null, t.transfer_group_id ?? null, t.project_id ?? null).lastInsertRowid);
+      'INSERT INTO transactions(account_id,kind,amount_q,category_id,note,at,status,recurring_id,transfer_group_id,project_id,contact_id) VALUES(?,?,?,?,?,?,?,?,?,?,?)',
+    ).run(t.account_id, t.kind, t.amount_q, t.category_id ?? null, t.note ?? null, t.at, t.status ?? 'done', t.recurring_id ?? null, t.transfer_group_id ?? null, t.project_id ?? null, t.contact_id ?? null).lastInsertRowid);
 
   // ---- hesablar ----
   registerCrud(app, db, {
@@ -53,12 +53,12 @@ export function registerFinance(app: FastifyInstance, db: Db): void {
   // ---- əməliyyatlar ----
   const txCreate = z.object({
     account_id: id, kind: z.enum(['income', 'expense']), amount_q: moneyQ, category_id: id.nullish(),
-    note: text().nullish(), at: isoAt.optional(), status: z.enum(['done', 'expected']).optional(), project_id: id.nullish(),
+    note: text().nullish(), at: isoAt.optional(), status: z.enum(['done', 'expected']).optional(), project_id: id.nullish(), contact_id: id.nullish(),
   });
   app.get('/api/transactions', async (req) => {
     const q = req.query as { month?: string; category?: string; account?: string; kind?: string; project?: string };
     let rows = all(
-      `SELECT t.*, c.name AS category_name, p.name AS project_name FROM transactions t LEFT JOIN categories c ON c.id = t.category_id LEFT JOIN projects p ON p.id = t.project_id ORDER BY t.at DESC, t.id DESC`,
+      `SELECT t.*, c.name AS category_name, p.name AS project_name, k.name AS contact_name FROM transactions t LEFT JOIN categories c ON c.id = t.category_id LEFT JOIN projects p ON p.id = t.project_id LEFT JOIN contacts k ON k.id = t.contact_id ORDER BY t.at DESC, t.id DESC`,
     );
     if (q.month) rows = rows.filter((r) => bakuMonth(r.at as string) === q.month);
     if (q.category) rows = rows.filter((r) => String(r.category_id) === q.category);

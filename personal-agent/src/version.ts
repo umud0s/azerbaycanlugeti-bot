@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
-const FILES = ['index.html', 'app.css', 'dist/app.js', 'sw.js', 'owl.svg'];
+const FILES = ['index.html', 'app.css', 'dist/app.js', 'sw.js', 'owl.svg', 'quote.js'];
 
 /** Veb fayllarının izi: server yeni versiya ilə başlayanda dəyişir, açıq qalmış səhifələr bununla köhnəldiyini bilir. */
 export function webVersion(publicDir: string): string {

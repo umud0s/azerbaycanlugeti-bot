@@ -12,6 +12,8 @@ export type ResourceSpec = {
   decorate?: (row: Record<string, unknown>) => Record<string, unknown>;
   /** Silməzdən əvvəl çağırılır; sətir qaytarsa 409 verilir. */
   beforeDelete?: (id: number) => string | null;
+  /** Yazıldıqdan sonra (yaradılma və dəyişiklik) çağırılır. */
+  after?: (row: Record<string, unknown>) => void;
   /** Yazmazdan əvvəl sahələr arası yoxlama və hesablanmış sahələr. existing yalnız dəyişiklikdə (PATCH) verilir. */
   prepare?: (data: Record<string, unknown>, existing?: Record<string, unknown>) => { data: Record<string, unknown> } | { error: string };
 };
@@ -61,7 +63,9 @@ export function registerCrud(app: FastifyInstance, db: Db, spec: ResourceSpec): 
       : `INSERT INTO ${spec.table} DEFAULT VALUES`;
     try {
       const info = db.prepare(sql).run(...keys.map((k) => values[k] as never));
-      return reply.code(201).send(get(Number(info.lastInsertRowid)));
+      const created = get(Number(info.lastInsertRowid))!;
+      spec.after?.(created);
+      return reply.code(201).send(created);
     } catch (e) {
       const c = constraintReply(e);
       if (c) return reply.code(c.code).send({ error: c.error });
@@ -89,7 +93,9 @@ export function registerCrud(app: FastifyInstance, db: Db, spec: ResourceSpec): 
         throw e;
       }
     }
-    return get(id);
+    const saved = get(id)!;
+    spec.after?.(saved);
+    return saved;
   });
 
   app.delete(`${base}/:id`, async (req, reply) => {
