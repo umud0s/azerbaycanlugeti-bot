@@ -2,13 +2,15 @@ import { describe, it, expect, beforeAll } from 'vitest';
 import { loadConfig } from '../src/config.js';
 import { buildApp } from '../src/app.js';
 import { hashPassword, verifyPassword } from '../src/auth.js';
+import { openDb, migrate } from '../src/db/index.js';
 
 let hash = '';
 beforeAll(async () => { hash = await hashPassword('düzgün-parol-123'); });
 
 function mk() {
   const config = loadConfig({ SESSION_SECRET: 's'.repeat(32), OWNER_PASSWORD_HASH: hash });
-  return buildApp({ config, db: null as never });
+  const db = openDb(':memory:'); migrate(db);
+  return buildApp({ config, db });
 }
 const login = (app: ReturnType<typeof mk>, password: string, ip = '10.0.0.1') =>
   app.inject({ method: 'POST', url: '/api/login', payload: { password }, remoteAddress: ip });

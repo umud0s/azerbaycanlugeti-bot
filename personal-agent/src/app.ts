@@ -13,22 +13,30 @@ import type { OmdbFactory } from './media/omdb.js';
 import { registerPush } from './routes/push.js';
 import type { PushSender } from './push/index.js';
 import { registerSmart } from './routes/smart.js';
+import { Tenants } from './tenants.js';
+import { registerUsers } from './routes/users.js';
 import { registerToday } from './routes/today.js';
 import type { AiFactory } from './ai/anthropic.js';
 
-export type Deps = { config: Config; db: Db; telegram?: TgFactory; ai?: AiFactory; now?: () => Date; push?: PushSender; omdb?: OmdbFactory };
+export type Deps = { config: Config; db: Db; tenants?: Tenants; telegram?: TgFactory; ai?: AiFactory; now?: () => Date; push?: PushSender; omdb?: OmdbFactory };
 
 export function buildApp(deps: Deps): FastifyInstance {
   const app = Fastify({ logger: false, trustProxy: true });
-  registerAuth(app, deps.config, deps.db);
-  registerResources(app, deps.db, deps.now);
-  registerFinance(app, deps.db);
-  registerSettings(app, deps.db, deps.telegram);
-  registerSecurity(app, deps.db, deps.now);
-  registerMedia(app, deps.db, deps.omdb);
-  registerPush(app, deps.db, deps.push);
-  registerSmart(app, deps.db, { ai: deps.ai, now: deps.now });
-  registerToday(app, deps.db, deps.now);
+  const tenants = deps.tenants ?? Tenants.single(deps.config, deps.db);
+  const db = tenants.db;
+  const push = deps.push ?? tenants.push;
+  // Axtarış sistemləri heç nəyi indekslməsin.
+  app.addHook('onSend', async (_req, reply) => { reply.header('X-Robots-Tag', 'noindex, nofollow, noarchive, nosnippet'); });
+  registerAuth(app, deps.config, tenants);
+  registerUsers(app, tenants);
+  registerResources(app, db, deps.now);
+  registerFinance(app, db);
+  registerSettings(app, db, deps.telegram);
+  registerSecurity(app, db, deps.now);
+  registerMedia(app, db, deps.omdb);
+  registerPush(app, db, push);
+  registerSmart(app, db, { ai: deps.ai, now: deps.now });
+  registerToday(app, db, deps.now);
   app.get('/api/health', async () => ({ ok: true }));
   if (fs.existsSync(deps.config.publicDir)) {
     app.register(fastifyStatic, { root: deps.config.publicDir });

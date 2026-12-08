@@ -15,6 +15,7 @@ const device = (ua: string): string => {
   const br = /Edg\//.test(ua) ? 'Edge' : /Firefox/.test(ua) ? 'Firefox' : /Chrome/.test(ua) ? 'Chrome' : /Safari/.test(ua) ? 'Safari' : '';
   return `${os}${br ? ' · ' + br : ''}`;
 };
+type UserRow = { id: string; name: string; owner: boolean };
 type AiInfo = { connected: boolean; masked: string | null };
 
 export async function settingsView(): Promise<string> {
@@ -46,6 +47,17 @@ export async function settingsView(): Promise<string> {
   } else {
     secHtml = `<div class="panel"><h2>İki mərhələli giriş</h2><p>Maliyyə məlumatlarınız var. Parol ələ keçsə belə, telefonunuzdakı kod olmadan heç kim girə bilməz.</p>
       <div class="btns"><button class="btn main" data-act="sec-start">Qur</button></div></div>`;
+  }
+  const me = await api<{ owner: boolean }>('GET', '/me');
+  let usersHtml = '';
+  if (me.owner) {
+    const { users } = await api<{ users: UserRow[] }>('GET', '/users');
+    usersHtml = `<div class="panel"><h2>İstifadəçilər</h2><p>Hər kəsin öz parolu və tam ayrı məlumatı var: bir-birinin işini, pulunu görmür. Siz hamını idarə edirsiniz, amma onların məlumatını görə bilməzsiniz.</p>
+      ${users.map((u) => `<p style="margin:.6em 0;display:flex;justify-content:space-between;gap:8px;align-items:center"><b>${esc(u.name)}</b>${u.owner ? '<span class="num">siz</span>' : `<span><button class="more" data-act="usr-pw" data-id="${esc(u.id)}">Parolu dəyiş</button> &nbsp; <button class="more" data-act="usr-del" data-id="${esc(u.id)}">Sil</button></span>`}</p>`).join('')}
+      <div class="field"><label for="usr-name">Yeni istifadəçinin adı</label><input id="usr-name" autocomplete="off" maxlength="40" placeholder="Məsələn: Aysel"></div>
+      <div class="field"><label for="usr-pw">Ona verəcəyiniz parol (ən azı 8 simvol)</label><input id="usr-pw" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+      <div class="err" id="usr-err" role="alert"></div>
+      <div class="btns"><button class="btn main" data-act="usr-add">İstifadəçi əlavə et</button></div></div>`;
   }
   const logHtml = `<div class="panel"><h2>Giriş jurnalı</h2>${si.logins.length ? si.logins.map((l) => `<p style="margin:.5em 0"><b${l.outcome === 'ok' ? '' : ' style="color:#b3261e"'}>${esc(OUTCOME[l.outcome] ?? l.outcome)}</b> · ${esc(fmtDateTime(l.at))}<br><span class="num">${esc(device(l.ua))} · ${esc(l.ip)}</span></p>`).join('') : '<p>Hələ qeyd yoxdur.</p>'}
     <p>Tanımadığınız uğurlu giriş görsəniz, parolu dəyişin.</p></div>`;
@@ -99,6 +111,7 @@ export async function settingsView(): Promise<string> {
     <div style="margin-top:14px">${body}</div>
     <div style="margin-top:14px">${aiHtml}</div>
     <div style="margin-top:14px">${omHtml}</div>
+    ${usersHtml ? `<div style="margin-top:14px">${usersHtml}</div>` : ''}
     <div style="margin-top:14px;margin-bottom:24px">${logHtml}</div></div>`;
 }
 
@@ -134,6 +147,32 @@ export function handleSettingsClick(el: HTMLElement, rerender: () => void): bool
         else { await api('POST', '/push/test'); toast('Test bildirişi göndərildi.'); return; }
         rerender();
       } catch (e) { toast(errorText(e)); }
+    })();
+    return true;
+  }
+  const us = el.closest<HTMLElement>('[data-act^="usr-"]');
+  if (us) {
+    const act = us.dataset.act!;
+    void (async () => {
+      try {
+        if (act === 'usr-add') {
+          await api('POST', '/users', { name: (document.getElementById('usr-name') as HTMLInputElement).value.trim(), password: (document.getElementById('usr-pw') as HTMLInputElement).value });
+          toast('İstifadəçi əlavə olundu. Parolu ona özünüz verin.');
+        } else if (act === 'usr-del') {
+          if (us.dataset.armed !== '1') { us.dataset.armed = '1'; us.textContent = 'Bütün məlumatı silinəcək. Təsdiq üçün yenidən toxunun'; return; }
+          await api('DELETE', `/users/${us.dataset.id}`);
+        } else if (act === 'usr-pw') {
+          const pw = prompt('Yeni parol (ən azı 8 simvol):');
+          if (!pw) return;
+          await api('POST', `/users/${us.dataset.id}/password`, { password: pw });
+          toast('Parol dəyişdirildi.');
+          return;
+        }
+        rerender();
+      } catch (e) {
+        const err = document.getElementById('usr-err');
+        if (err && act === 'usr-add') err.textContent = errorText(e); else toast(errorText(e));
+      }
     })();
     return true;
   }

@@ -66,6 +66,9 @@ const MESSAGES: Record<string, string> = {
   NO_OMDB_KEY: 'Əvvəlcə Ayarlarda OMDb açarını yazın.',
   MOVIE_NOT_FOUND: 'Film IMDb-də tapılmadı. Adı ingiliscə yazmağı yoxlayın.',
   LOOKUP_FAILED: 'Film məlumatı gətirilmədi. Bir az sonra yenidən yoxlayın.',
+  PASSWORD_TAKEN: 'Bu parol artıq işlədilir. Başqa parol seçin.',
+  LIMIT: 'İstifadəçi sayı limitə çatıb.',
+  FORBIDDEN: 'Bu əməliyyat yalnız əsas hesab üçündür.',
   SEND_FAILED: 'Telegram mesajı göndərə bilmədi. Bir az sonra yenidən yoxlayın.',
 };
 export function errorText(e: unknown): string {
