@@ -225,10 +225,6 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 .top-actions { display: flex; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
 .loading { padding: 24px 0; color: var(--mute); }
 
-/* ana səhifədəki bayquş */
-.owl-sm { display: block; width: 64px; height: 64px; margin: 2px auto 14px; border-radius: 16px; cursor: pointer; box-shadow: 0 10px 18px -8px rgba(0,0,0,.75), 0 0 0 1px rgba(255,255,255,.12); transition: transform .12s, box-shadow .12s; }
-.owl-sm:active { transform: translateY(3px) scale(.97); }
-
 .item .thumb { flex: none; width: 46px; height: 68px; object-fit: cover; border-radius: 6px; background: var(--soft); }
 .dayhead { display: flex; justify-content: space-between; gap: 10px; padding: 14px 0 6px; font-size: var(--ts); font-weight: 700; color: var(--ink); border-bottom: 1px solid var(--line); }
 .dayhead span:last-child { font-weight: 500; color: var(--mute); }
@@ -283,6 +279,8 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 .quick { width: 64px; height: 64px; margin: -26px auto 0; border-radius: 50%; display: grid; place-items: center; color: var(--accent-ink);
   background: conic-gradient(from 210deg, #ffd9ae, #c9793a, #8f4a1c, #e8a468, #ffd9ae); box-shadow: 0 0 0 4px #0a1630, 0 12px 18px -6px rgba(0,0,0,.85); }
 .quick svg { width: 28px; height: 28px; }
+.owlbtn { padding: 4px; overflow: hidden; }
+.owlbtn img { display: block; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; box-shadow: inset 0 0 0 1px rgba(0,0,0,.35); }
 .quick:active { transform: scale(.94); }
 .qbtn { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; text-align: left; padding: 16px 18px; border-radius: 16px; }
 .qbtn b { font-size: 20px; font-weight: 800; }

@@ -41,14 +41,15 @@ describe('səs effektləri', () => {
     await page.close();
   });
 
-  it('ana səhifədə bayquş var, toxunanda səslənir; Ayarlarda səs söndürülür', async () => {
+  it('alt paneldə bayquş düyməsi var, toxunanda səslənir; Ayarlarda səs söndürülür', async () => {
     const { page } = await newPhone(browser);
     await spyAudio(page);
     await login(page, srv.url);
-    await page.waitForSelector('.owl-sm');
+    await page.waitForSelector('.owlbtn');
     const before = await count(page);
-    await page.click('.owl-sm');
+    await page.click('.owlbtn');
     expect(await count(page)).toBeGreaterThan(before);
+    await page.click('[data-sheet-close]');
 
     await page.click('[data-go="ayarlar"]');
     await page.waitForSelector('[data-act="snd-toggle"]');
@@ -57,7 +58,6 @@ describe('səs effektləri', () => {
     const muted = await count(page);
     await page.click('.back');
     await page.waitForSelector('.tabs');
-    await page.click('.owl-sm');
     await page.click('.tab[data-go="is"]');
     await page.waitForSelector('.card2');
     expect(await count(page)).toBe(muted); // söndürülmüşdür: heç bir yeni səs yoxdur
@@ -66,18 +66,20 @@ describe('səs effektləri', () => {
     await page.close();
   });
 
-  it('bayquş ana səhifədə yuxarıda mərkəzdədir, agent qeydindən yuxarıdadır', async () => {
+  it('bayquş düyməsi alt panelin ortasındadır və sürətli əlavəni açır', async () => {
     const { page } = await newPhone(browser);
     await login(page, srv.url);
-    await page.waitForSelector('.owl-sm');
+    await page.waitForSelector('.owlbtn');
     const r = await page.evaluate(() => {
-      const o = document.querySelector('.owl-sm')!.getBoundingClientRect();
-      const c = document.querySelector('.anote')!.getBoundingClientRect();
-      return { off: Math.abs(o.left + o.width / 2 - innerWidth / 2), above: o.bottom <= c.top, top: o.top };
+      const o = document.querySelector('.owlbtn')!.getBoundingClientRect();
+      return { off: Math.abs(o.left + o.width / 2 - innerWidth / 2), w: o.width, h: o.height, nav: !!document.querySelector('.tabs .owlbtn'), plus: !!document.querySelector('.quick svg') };
     });
     expect(r.off).toBeLessThan(2);
-    expect(r.above).toBe(true);
-    expect(r.top).toBeLessThan(200);
+    expect(r.w).toBe(r.h);
+    expect(r.nav).toBe(true);
+    expect(r.plus).toBe(false);
+    await page.click('.owlbtn');
+    await page.waitForSelector('.qbtn');
     await page.close();
   });
 });
