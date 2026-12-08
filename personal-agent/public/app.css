@@ -444,3 +444,4 @@ html.nosplash #splash { display: none; }
 #splash blockquote:empty { display: none; }
 @media (prefers-reduced-motion: reduce) { #splash blockquote { animation: none; } }
 a.swt { display: inline-flex; align-items: center; text-decoration: none; }
+.tab svg { width: 28px; height: 28px; }

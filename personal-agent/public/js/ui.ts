@@ -163,9 +163,18 @@ export const ICON_LOGOUT = '<svg viewBox="0 0 24 24" fill="none" stroke="current
 export const TABS: { id: string; label: string }[] = [
   { id: '', label: 'Bu gün' }, { id: 'is', label: 'İş' }, { id: 'maliyye', label: 'Maliyyə' }, { id: 'sexsi', label: 'Şəxsi' },
 ];
-/** Alt naviqasiya: ortada böyük «+» (sürətli əlavə), aktiv bölmə `active` ilə seçilir. */
+const SVG = (inner: string) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
+/** Bakı təqvimi ilə bu günün rəqəmi (1–31). */
+const bakuDayNumber = (): string => String(Number(new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Baku' }).slice(8, 10)));
+const TAB_ICON: Record<string, () => string> = {
+  '': () => SVG(`<rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M8 3v4M16 3v4M3.5 10h17"/><text x="12" y="17.6" text-anchor="middle" font-size="8.5" font-weight="800" fill="currentColor" stroke="none" font-family="system-ui,sans-serif">${bakuDayNumber()}</text>`),
+  is: () => SVG('<rect x="3" y="7.5" width="18" height="12.5" rx="3"/><path d="M9 7.5V6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v1.5M3 13h18M11 13v2h2v-2"/>'),
+  maliyye: () => SVG('<path d="M6 20V10.500a6 6 0 0 1 12 0V20M3.500 15.500h17" stroke-width="2.400"/>'),
+  sexsi: () => SVG('<circle cx="12" cy="8" r="4"/><path d="M4.500 20.500c.8-4 3.700-6 7.500-6s6.700 2 7.500 6"/>'),
+};
+/** Alt naviqasiya: ortada böyük «+» (sürətli əlavə), aktiv bölmə `active` ilə seçilir. Düymələr ikonludur. */
 export function tabBar(active: string): string {
-  const tab = (t: { id: string; label: string }) => `<button class="tab${t.id === active ? ' on' : ''}" data-go="${t.id}"${t.id === active ? ' aria-current="page"' : ''}>${t.label}</button>`;
+  const tab = (t: { id: string; label: string }) => `<button class="tab${t.id === active ? ' on' : ''}" data-go="${t.id}" aria-label="${t.id === '' ? `Bu gün, ${bakuDayNumber()}` : t.label}"${t.id === active ? ' aria-current="page"' : ''}>${TAB_ICON[t.id]()}</button>`;
   return `<nav class="tabs" aria-label="Bölmələr">${TABS.slice(0, 2).map(tab).join('')}<button class="quick" data-quick="1" aria-label="Sürətli əlavə">${ICON_PLUS}</button>${TABS.slice(2).map(tab).join('')}</nav>`;
 }
 

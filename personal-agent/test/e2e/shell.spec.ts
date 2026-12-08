@@ -19,9 +19,10 @@ describe('app shell', () => {
   it('after login shows the Today screen with four tabs', async () => {
     const { page, errors } = await newPhone(browser);
     await login(page, srv.url);
-    const tabs = await page.$$eval('.tab', (els) => els.map((e) => e.textContent));
-    expect(tabs).toEqual(['Bu gün', 'İş', 'Maliyyə', 'Şəxsi']);
-    expect(await page.$eval('.tab.on', (e) => e.textContent)).toBe('Bu gün');
+    const tabs = await page.$$eval('.tab', (els) => els.map((e) => e.getAttribute('aria-label')));
+    expect(tabs.map((x) => x?.replace(/, \d+$/, ''))).toEqual(['Bu gün', 'İş', 'Maliyyə', 'Şəxsi']);
+    expect(await page.$eval('.tab[data-go=""] svg text', (e) => e.textContent)).toMatch(/^\d{1,2}$/);
+    expect(await page.$eval('.tab.on', (e) => e.getAttribute('aria-label'))).toMatch(/^Bu gün, \d+$/);
     expect(await page.$eval('.anote .atext', (e) => e.textContent)).toContain('heç nə');
     expect(errors).toEqual([]);
     await page.close();
@@ -61,7 +62,7 @@ describe('app shell', () => {
     await page.click('.tab[data-go="maliyye"]');
     await page.waitForSelector('.bento');
     expect(await page.$$eval('.bento .tile', (e) => e.length)).toBeGreaterThanOrEqual(3);
-    expect(await page.$eval('.tab.on', (e) => e.textContent)).toBe('Maliyyə');
+    expect(await page.$eval('.tab.on', (e) => e.getAttribute('aria-label'))).toBe('Maliyyə');
     await page.close();
   });
   it('login shows the owl above the title, centered', async () => {
