@@ -87,9 +87,9 @@ export async function settingsView(): Promise<string> {
         : `<div class="panel"><h2>Telefon bildirişləri</h2><p>Vaxtı çatan iş, görüş və ödənişlər, həmçinin hər səhər 08:30-da gündəlik hesabat bu telefona bildiriş kimi gəlsin. Telegram lazım deyil.</p>
           <div class="btns"><button class="btn main" data-act="push-on">Bildirişləri aç</button></div></div>`;
   const aiHtml = ai.connected
-    ? `<div class="panel"><h2>Qəbz oxuma aktivdir</h2><p>Anthropic açarı: <b class="num">${esc(ai.masked ?? '')}</b>. Xərclər bölməsində «Qəbz şəkli» düyməsi ilə qəbzin şəklini çəkin, məbləğ və mağaza avtomatik doldurulsun.</p>
+    ? `<div class="panel"><h2>Bayquşun ağıllı funksiyaları aktivdir</h2><p>Anthropic açarı: <b class="num">${esc(ai.masked ?? '')}</b>. Bu bir açar iki işə yarayır: Xərclər bölməsində «Qəbz şəkli» ilə qəbzin oxunması və Səyahət planlarında «Bayquşa tapşır» ilə səyahətin araşdırılması.</p>
       <div class="btns"><button class="btn danger" data-act="ai-remove">Açarı sil</button></div></div>`
-    : `<div class="panel"><h2>Qəbz oxuma</h2><p>Qəbzin şəklindən məbləğ, mağaza və kateqoriyanı oxumaq üçün Anthropic API açarı lazımdır (console.anthropic.com). Açar yalnız sizin serverinizdə saxlanılır.</p>
+    : `<div class="panel"><h2>Bayquşun ağıllı funksiyaları</h2><p>Qəbzin şəklindən məbləği oxumaq və Səyahət köməkçisinin sizin yerinizə araşdırma aparması üçün Anthropic API açarı lazımdır (console.anthropic.com). Hər ikisi eyni açarla işləyir. Açar yalnız sizin serverinizdə saxlanılır.</p>
       <div class="field"><label for="ai-key">Anthropic açarı</label><input id="ai-key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sk-ant-..."></div>
       <div class="err" id="ai-err" role="alert"></div>
       <div class="btns"><button class="btn main" data-act="ai-save">Yadda saxla</button></div></div>`;
