@@ -6,6 +6,7 @@ import type { Db } from './db/index.js';
 import { registerAuth } from './auth.js';
 import { registerResources } from './routes/resources.js';
 import { registerFinance } from './routes/finance.js';
+import { registerTrips } from './routes/trips.js';
 import { registerSettings, type TgFactory } from './routes/settings.js';
 import { registerSecurity } from './routes/security.js';
 import { registerMedia } from './routes/media.js';
@@ -33,6 +34,7 @@ export function buildApp(deps: Deps): FastifyInstance {
   registerUsers(app, tenants);
   registerResources(app, db, deps.now);
   registerFinance(app, db, deps.now);
+  registerTrips(app, db, deps.now);
   registerSettings(app, db, deps.telegram);
   registerSecurity(app, db, deps.now);
   registerMedia(app, db, deps.omdb);

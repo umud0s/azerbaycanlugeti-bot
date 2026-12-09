@@ -5,6 +5,7 @@ import { homeView, handleHomeClick } from './screens/home.js';
 import { sectionView } from './screens/section.js';
 import { leafView, handleLeafClick, openAddForm } from './screens/leaf.js';
 import { settingsView, handleSettingsClick } from './screens/settings.js';
+import { tripView, handleTripClick } from './screens/trip.js';
 import { closeSheet, esc, toast, openQuick } from './ui.js';
 import { play, unlockAudio } from './sound.js';
 import { registerWorker } from './push.js';
@@ -37,6 +38,7 @@ async function render(): Promise<void> {
     let html: string;
     if (h === 'ayarlar') html = await settingsView();
     else if (SECTIONS.some((s) => s.id === h)) html = await sectionView(h);
+    else if (/^seyahet\/\d+$/.test(h)) html = await tripView(Number(h.slice(8)), () => void render());
     else if (SPECS.some((s) => s.id === h)) html = await leafView(h, () => void render());
     else html = await homeView();
     if (token !== renderToken) return;
@@ -105,6 +107,7 @@ document.addEventListener('click', (e) => {
   if (go) { location.hash = go.dataset.go!; return; }
   if (handleHomeClick(el, () => void render())) return;
   if (handleSettingsClick(el, () => void render())) return;
+  if (handleTripClick(el)) return;
   if (!handleLeafClick(el)) return;
 });
 

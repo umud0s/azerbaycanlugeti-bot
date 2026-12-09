@@ -133,12 +133,12 @@ describe('personal screens', () => {
     await page.waitForSelector('.head3');
     await page.click('[data-add]');
     await page.fill('#f_0', 'Tbilisi');
-    await page.fill('#f_2', 'abc');
+    await page.fill('#f_3', 'abc');
     await page.click('[data-sheet-save]');
     await page.waitForFunction(() => document.querySelector('#sheet-err')?.textContent?.includes('düzgün məbləğ deyil'));
-    await page.fill('#f_2', '1500');
+    await page.fill('#f_3', '1500');
     await page.click('[data-sheet-save]');
-    await page.waitForFunction(() => document.querySelector('.item .amt')?.textContent?.includes('1 500'));
+    await page.waitForFunction(() => document.querySelector('.item .m')?.textContent?.includes('Büdcə'));
     expect(errors).toEqual([]);
     await page.close();
   });

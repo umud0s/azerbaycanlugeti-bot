@@ -172,13 +172,6 @@ const makeSpecs = (db: Db, now: () => Date): ResourceSpec[] => [
       priority: z.enum(['high', 'medium', 'low']).optional(), status: z.enum(['idea', 'planned', 'done']).optional(),
     }),
   },
-  {
-    path: 'trips', table: 'trips', searchFields: ['place'], orderBy: 'id DESC',
-    create: z.object({
-      place: reqText(), dates_text: optText, budget_q: moneyQ.nullish(),
-      status: z.enum(['idea', 'planned', 'booked', 'done']).optional(), progress: pct.optional(),
-    }),
-  },
 ];
 
 export function registerResources(app: FastifyInstance, db: Db, now: () => Date = () => new Date()): void {

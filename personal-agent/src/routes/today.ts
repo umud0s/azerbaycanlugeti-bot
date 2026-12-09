@@ -12,7 +12,7 @@ import { bakuHm, owedNow } from '../telegram/reminders.js';
 import { getRitual } from './extras.js';
 
 export type TodayItem = {
-  kind: 'task' | 'meeting' | 'med' | 'payment' | 'contact' | 'proposal';
+  kind: 'task' | 'meeting' | 'med' | 'payment' | 'contact' | 'proposal' | 'trip';
   id: number | null;
   time: string | null;
   title: string;
@@ -77,6 +77,14 @@ export function buildToday(db: Db, now: Date) {
   for (const p of props.slice(0, 3)) {
     const n = diffDays(p.decision_date, today);
     items.push({ kind: 'proposal', id: p.id, time: null, title: p.title, sub: n === 0 ? 'Təklif · cavab günü bu gündür, yazın' : `Təklif · cavab ${n} gün gecikib`, flag: n > 0 ? 'late' : 'due', go: 'teklifler' });
+  }
+
+  const trips = db.prepare("SELECT t.id, t.place, t.start_date, t.end_date, (SELECT COUNT(*) FROM trip_items i WHERE i.trip_id = t.id AND i.kind = 'pack') AS pt, (SELECT COUNT(*) FROM trip_items i WHERE i.trip_id = t.id AND i.kind = 'pack' AND i.done = 1) AS pd FROM trips t WHERE t.start_date IS NOT NULL AND t.status != 'done'").all() as { id: number; place: string; start_date: string; end_date: string | null; pt: number; pd: number }[];
+  for (const t of trips) {
+    const n = diffDays(today, t.start_date);
+    const packed = t.pt ? ` · əşyalar ${t.pd}/${t.pt}` : '';
+    if (n > 0 && n <= 14) items.push({ kind: 'trip', id: t.id, time: null, title: t.place, sub: `Səyahət · ${n} gün qalıb${packed}`, flag: n <= 3 && t.pd < t.pt ? 'due' : null, go: `seyahet/${t.id}` });
+    else if (n <= 0 && today <= (t.end_date ?? t.start_date)) items.push({ kind: 'trip', id: t.id, time: null, title: t.place, sub: 'Səyahət · davam edir', flag: null, go: `seyahet/${t.id}` });
   }
 
   const rank = (i: TodayItem) => (i.flag === 'late' ? 0 : i.time ? 1 : 2);

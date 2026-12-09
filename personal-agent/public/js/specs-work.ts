@@ -6,6 +6,7 @@ import { fmtDateTime, fmtDay, bakuToday } from './time.js';
 import { crudForm, withBlank, pillFor, sum } from './specs-common.js';
 import { toast } from './ui.js';
 import type { Spec, Field, Opt } from './types.js';
+import { TRIP_FIELDS, TRIP_STATUS, countdown } from './trip-fields.js';
 
 /** Əsas siyahıya bağlı seçimlər (müştəri, layihə) əlavə yüklənir: formadakı seçim siyahıları üçün. */
 const loadLinked = async (path: string, want: ('contacts' | 'projects')[]): Promise<any> => {
@@ -41,7 +42,6 @@ const PROP_PILL: Record<string, [string, '' | 'done' | 'wait' | 'late']> = { sen
 const MEET_STATUS: Record<string, [string, '' | 'done' | 'wait' | 'late']> = { planned: ['Planlanıb', 'wait'], held: ['Keçirilib', 'done'], cancelled: ['Ləğv', ''] };
 const PROJ_STATUS: Record<string, [string, '' | 'done' | 'wait' | 'late']> = { active: ['Aktiv', ''], waiting: ['Gözləyir', 'wait'], done: ['Bitib', 'done'] };
 const MOVIE_STATUS: Record<string, [string, '' | 'done' | 'wait' | 'late']> = { to_watch: ['Baxılacaq', 'wait'], watched: ['Baxılıb', 'done'] };
-const TRIP_STATUS: Record<string, [string, '' | 'done' | 'wait' | 'late']> = { idea: ['Fikir', ''], planned: ['Planlanıb', 'wait'], booked: ['Bilet alınıb', 'wait'], done: ['Bitib', 'done'] };
 const HEALTH_STATUS: Record<string, [string, '' | 'done' | 'wait' | 'late']> = { planned: ['Planlanıb', 'wait'], waiting: ['Gözləyir', 'wait'], done: ['Edilib', 'done'] };
 const PRIORITY: Record<string, string> = { high: 'Yüksək', medium: 'Orta', low: 'Aşağı' };
 
@@ -340,22 +340,34 @@ export const workSpecs: Spec[] = [
   {
     id: 'seyahet', parent: 'sexsi', title: 'Səyahət planları', addLabel: 'Yeni səyahət',
     load: () => api<any[]>('GET', '/trips'),
-    homeText: (d: any[]) => `${d.filter((t) => t.status !== 'done').length} plan`,
-    tiles: (d: any[]) => [
-      { k: 'Planlar', v: String(d.filter((t) => t.status !== 'done').length) },
-      { k: 'Büdcə cəmi', v: formatAmount(sum(d.filter((t) => t.status !== 'done').map((t) => t.budget_q ?? 0))) },
-    ],
-    chips: [{ id: '', label: 'Hamısı' }, { id: 'planned', label: 'Planlanıb' }, { id: 'idea', label: 'Fikir' }],
-    rows: (d: any[], chip) => d.filter((t) => !chip || t.status === chip).map((t) => ({
-      item: t, title: t.place, meta: t.dates_text ?? '', amount: t.budget_q ? formatAmount(t.budget_q) : undefined,
-      pill: pillFor(TRIP_STATUS, t.status), bar: t.progress ? { pct: t.progress } : undefined,
+    rowGo: (t) => `seyahet/${t.id}`,
+    homeText: (d: any[]) => {
+      const next = d.filter((t) => t.phase === 'upcoming').sort((a, b) => a.days_to_start - b.days_to_start)[0];
+      return next ? `${next.place}: ${countdown(next)}` : `${d.filter((t) => t.status !== 'done').length} plan`;
+    },
+    tiles: (d: any[]) => {
+      const live = d.filter((t) => t.status !== 'done' && t.phase !== 'past');
+      const next = live.filter((t) => t.phase === 'upcoming').sort((a, b) => a.days_to_start - b.days_to_start)[0];
+      return [
+        { k: 'Yaxın səyahət', v: next ? countdown(next)! : '—' },
+        { k: 'Planlar', v: String(live.length) },
+        { k: 'Büdcə cəmi', v: formatAmount(sum(live.map((t) => t.budget_q ?? 0))) },
+      ];
+    },
+    chips: [{ id: 'soon', label: 'Gələcək' }, { id: 'past', label: 'Keçmiş' }, { id: '', label: 'Hamısı' }],
+    defaultChip: 'soon',
+    rows: (d: any[], chip) => d.filter((t) => chip === 'past' ? (t.phase === 'past' || t.status === 'done') : chip === 'soon' ? (t.phase !== 'past' && t.status !== 'done') : true).map((t) => ({
+      item: t, title: t.place,
+      meta: [
+        t.start_date ? `${fmtDay(t.start_date)}${t.end_date ? ` – ${fmtDay(t.end_date)}` : ''} ${(t.end_date ?? t.start_date).slice(0, 4)}` : t.dates_text,
+        t.duration_days && `${t.duration_days} gün`,
+        t.pack_total ? `Əşyalar ${t.pack_done}/${t.pack_total}` : null,
+        t.budget_q ? `Büdcə ${formatAmount(t.budget_q)}` : null,
+      ].filter(Boolean).join(' · ') || 'Tarix qoyulmayıb',
+      amount: t.spent_q ? formatAmount(t.spent_q) : undefined,
+      pill: t.phase ? ([countdown(t)!, t.phase === 'ongoing' ? 'done' : t.phase === 'past' ? 'done' : t.days_to_start <= 3 ? 'late' : 'wait'] as const) : pillFor(TRIP_STATUS, t.status),
+      bar: t.progress_auto ? { pct: t.progress_auto } : undefined,
     })),
-    form: crudForm('/trips', [
-      { key: 'place', label: 'Məkan', kind: 'text', required: true },
-      { key: 'dates_text', label: 'Tarixlər', kind: 'text', placeholder: '28 dekabr – 1 yanvar' },
-      { key: 'budget_q', label: 'Büdcə, ₼', kind: 'money' },
-      { key: 'status', label: 'Status', kind: 'select', options: selOpts(TRIP_STATUS) },
-      { key: 'progress', label: 'Hazırlıq, %', kind: 'int' },
-    ], 'Yeni səyahət', 'Səyahəti düzəlt'),
+    form: crudForm('/trips', TRIP_FIELDS, 'Yeni səyahət', 'Səyahəti düzəlt'),
   },
 ];

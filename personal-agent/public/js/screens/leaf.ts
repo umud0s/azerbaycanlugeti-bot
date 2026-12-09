@@ -108,7 +108,7 @@ function openForm(item?: any, preset?: Record<string, string>): void {
 export function handleLeafClick(el: HTMLElement): boolean {
   if (!state) return false;
   const row = el.closest<HTMLElement>('[data-row]');
-  if (row) { const r = state.rows[Number(row.dataset.row)]; if (r?.item) openForm(r.item); return true; }
+  if (row) { const r = state.rows[Number(row.dataset.row)]; if (r?.item) { if (state.spec.rowGo) location.hash = state.spec.rowGo(r.item); else openForm(r.item); } return true; }
   if (el.closest('[data-add]')) { openForm(); return true; }
   const top = el.closest<HTMLElement>('[data-top]');
   if (top) { const a = state.spec.topActions![Number(top.dataset.top)];

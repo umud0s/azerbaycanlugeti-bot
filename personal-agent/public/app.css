@@ -389,3 +389,10 @@ a.swt { display: inline-flex; align-items: center; text-decoration: none; }
 .infosec .lh { margin: 12px 0 4px; }
 .infoline { margin: 4px 0; font-weight: 500; line-height: 1.35; }
 .infoline.mute { color: var(--mute); }
+.trow .dot.k-trip { background: #7fd1c4; border-color: #7fd1c4; }
+.trow .tbody { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; background: none; border: 0; padding: 0; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.trow .tt { font-weight: 600; }
+.trow .ts { font-size: var(--ts); color: var(--mute); }
+.trow .amt { font-weight: 700; white-space: nowrap; }
+.tile.alert .v { color: #ff9b8a; }
+.bar.over i { background: #ff9b8a; }
