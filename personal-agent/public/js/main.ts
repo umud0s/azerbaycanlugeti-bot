@@ -6,6 +6,7 @@ import { sectionView } from './screens/section.js';
 import { leafView, handleLeafClick, openAddForm } from './screens/leaf.js';
 import { settingsView, handleSettingsClick } from './screens/settings.js';
 import { tripView, handleTripClick } from './screens/trip.js';
+import { askView, askResultView, handleAskClick, restoreDraft } from './screens/travel-ask.js';
 import { closeSheet, esc, toast, openQuick } from './ui.js';
 import { play, unlockAudio } from './sound.js';
 import { registerWorker } from './push.js';
@@ -38,6 +39,8 @@ async function render(): Promise<void> {
     let html: string;
     if (h === 'ayarlar') html = await settingsView();
     else if (SECTIONS.some((s) => s.id === h)) html = await sectionView(h);
+    else if (h === 'seyahet/ask') html = await askView();
+    else if (/^seyahet\/ask\/\d+$/.test(h)) html = await askResultView(Number(h.slice(12)), () => void render());
     else if (/^seyahet\/\d+$/.test(h)) html = await tripView(Number(h.slice(8)), () => void render());
     else if (SPECS.some((s) => s.id === h)) html = await leafView(h, () => void render());
     else html = await homeView();
@@ -47,6 +50,7 @@ async function render(): Promise<void> {
     window.scrollTo(0, location.hash === lastHash ? y : 0);
     lastHash = location.hash;
     hideSplash();
+    if (h === 'seyahet/ask') restoreDraft();
     if (pendingAdd && pendingAdd === h) { const id = pendingAdd; pendingAdd = ''; openAddForm(id); }
   } catch (e) {
     if (token === renderToken) { app.innerHTML = `<div class="screen"><p class="err">${esc(errorText(e))}</p></div>`; hideSplash(); }
@@ -108,6 +112,7 @@ document.addEventListener('click', (e) => {
   if (handleHomeClick(el, () => void render())) return;
   if (handleSettingsClick(el, () => void render())) return;
   if (handleTripClick(el)) return;
+  if (handleAskClick(el)) return;
   if (!handleLeafClick(el)) return;
 });
 

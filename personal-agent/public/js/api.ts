@@ -53,7 +53,7 @@ const MESSAGES: Record<string, string> = {
   END_BEFORE_DUE: 'Son ödəniş tarixi növbəti ödənişdən əvvəl ola bilməz.',
   BAD_TOKEN: 'Token düzgün deyil. BotFather-in verdiyi tokeni tam kopyalayın.',
   NOT_LINKED: 'Telegram hələ bağlanmayıb.',
-  NO_AI_KEY: 'Qəbz oxumaq üçün əvvəlcə Ayarlar bölməsində Anthropic açarını yazın.',
+  NO_AI_KEY: 'Bu funksiya üçün əvvəlcə Ayarlar bölməsində Anthropic açarını yazın.',
   BAD_AI_KEY: 'Anthropic açarı düzgün deyil.',
   SCAN_FAILED: 'Qəbz oxunmadı. Şəkil aydın deyilsə, daha yaxından və işıqlı çəkin.',
   NOT_SUBSCRIBED: 'Bu cihaz bildirişə abunə deyil.',
@@ -69,6 +69,9 @@ const MESSAGES: Record<string, string> = {
   PASSWORD_TAKEN: 'Bu parol artıq işlədilir. Başqa parol seçin.',
   LIMIT: 'İstifadəçi sayı limitə çatıb.',
   FORBIDDEN: 'Bu əməliyyat yalnız əsas hesab üçündür.',
+  TOO_MANY: 'Eyni anda üç araşdırma gedir. Biri bitəndən sonra yenisini göndərin.',
+  ALREADY_ACCEPTED: 'Bu təklifdən plan artıq yaradılıb.',
+  NOT_READY: 'Araşdırma hələ bitməyib.',
   SEND_FAILED: 'Telegram mesajı göndərə bilmədi. Bir az sonra yenidən yoxlayın.',
 };
 export function errorText(e: unknown): string {

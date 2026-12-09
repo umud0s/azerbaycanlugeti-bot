@@ -368,6 +368,7 @@ export const workSpecs: Spec[] = [
       pill: t.phase ? ([countdown(t)!, t.phase === 'ongoing' ? 'done' : t.phase === 'past' ? 'done' : t.days_to_start <= 3 ? 'late' : 'wait'] as const) : pillFor(TRIP_STATUS, t.status),
       bar: t.progress_auto ? { pct: t.progress_auto } : undefined,
     })),
+    topActions: [{ label: 'Bayquşa tapşır', fields: [], run: async () => {}, prefill: async () => { location.hash = 'seyahet/ask'; return null; } }],
     form: crudForm('/trips', TRIP_FIELDS, 'Yeni səyahət', 'Səyahəti düzəlt'),
   },
 ];

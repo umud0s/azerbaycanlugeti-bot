@@ -4,6 +4,7 @@ import path from 'node:path';
 import type { Browser, Page } from 'playwright';
 import { loadConfig } from '../../src/config.js';
 import { buildApp } from '../../src/app.js';
+import type { TravelFactory } from '../../src/ai/travel.js';
 import { openDb, migrate } from '../../src/db/index.js';
 import { hashPassword } from '../../src/auth.js';
 import type { TgFactory } from '../../src/routes/settings.js';
@@ -20,12 +21,12 @@ function loadPlaywright(): typeof import('playwright') {
 
 export const PASSWORD = 'e2e-parol-123';
 
-export async function startServer(telegram?: TgFactory, ai?: AiFactory) {
+export async function startServer(telegram?: TgFactory, ai?: AiFactory, travel?: TravelFactory) {
   execSync('node scripts/build-web.mjs', { stdio: 'ignore' });
   const config = loadConfig({ SESSION_SECRET: 's'.repeat(32), OWNER_PASSWORD_HASH: await hashPassword(PASSWORD) });
   const db = openDb(':memory:');
   migrate(db);
-  const app = buildApp({ config, db, telegram, ai });
+  const app = buildApp({ config, db, telegram, ai, travel });
   const url = await app.listen({ port: 0, host: '127.0.0.1' });
   return { app, db, url, close: async () => { (app.server as unknown as { closeAllConnections?: () => void }).closeAllConnections?.(); await app.close(); } };
 }

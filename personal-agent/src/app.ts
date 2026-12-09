@@ -20,8 +20,10 @@ import { webVersion } from './version.js';
 import { registerExtras } from './routes/extras.js';
 import { registerToday } from './routes/today.js';
 import type { AiFactory } from './ai/anthropic.js';
+import type { TravelFactory } from './ai/travel.js';
+import { registerTravel } from './routes/travel.js';
 
-export type Deps = { config: Config; db: Db; tenants?: Tenants; telegram?: TgFactory; ai?: AiFactory; now?: () => Date; push?: PushSender; omdb?: OmdbFactory };
+export type Deps = { config: Config; db: Db; tenants?: Tenants; telegram?: TgFactory; ai?: AiFactory; travel?: TravelFactory; now?: () => Date; push?: PushSender; omdb?: OmdbFactory };
 
 export function buildApp(deps: Deps): FastifyInstance {
   const app = Fastify({ logger: false, trustProxy: true });
@@ -35,6 +37,7 @@ export function buildApp(deps: Deps): FastifyInstance {
   registerResources(app, db, deps.now);
   registerFinance(app, db, deps.now);
   registerTrips(app, db, deps.now);
+  registerTravel(app, db, { travel: deps.travel, now: deps.now });
   registerSettings(app, db, deps.telegram);
   registerSecurity(app, db, deps.now);
   registerMedia(app, db, deps.omdb);
