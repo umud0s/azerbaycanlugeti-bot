@@ -70,7 +70,7 @@ const MESSAGES: Record<string, string> = {
   LIMIT: 'İstifadəçi sayı limitə çatıb.',
   FORBIDDEN: 'Bu əməliyyat yalnız əsas hesab üçündür.',
   NO_TRAVEL_KEY: 'Köməkçi üçün Ayarlar → Səyahət köməkçisi bölməsində pulsuz Google açarını yazın.',
-  BAD_GEMINI_KEY: 'Açar düzgün görünmür. Google AI Studio-dan götürdüyünüz «AIza...» açarını tam yazın.',
+  BAD_GEMINI_KEY: 'Açar düzgün görünmür. Google AI Studio-dan götürdüyünüz açarı (AQ. və ya AIza ilə başlayır) boşluqsuz və tam yazın.',
   TOO_MANY: 'Eyni anda üç araşdırma gedir. Biri bitəndən sonra yenisini göndərin.',
   ALREADY_ACCEPTED: 'Bu təklifdən plan artıq yaradılıb.',
   NOT_READY: 'Araşdırma hələ bitməyib.',

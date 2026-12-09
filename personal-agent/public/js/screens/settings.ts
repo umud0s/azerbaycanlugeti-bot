@@ -96,8 +96,8 @@ export async function settingsView(): Promise<string> {
   const gmHtml = gm.connected
     ? `<div class="panel"><h2>Səyahət köməkçisi aktivdir</h2><p>Google açarı: <b class="num">${esc(gm.masked ?? '')}</b>. Şəxsi → Səyahət planları → «Bayquşa tapşır» ilə səyahət tapşırığı yaza bilərsiniz.</p>
       <div class="btns"><button class="btn danger" data-act="gm-remove">Açarı sil</button></div></div>`
-    : `<div class="panel"><h2>Səyahət köməkçisi (pulsuz)</h2><p>1. aistudio.google.com/apikey ünvanına Google hesabınızla daxil olun. 2. «Create API key» basın. 3. «AIza...» ilə başlayan açarı kopyalayıb bura yazın. Kart tələb olunmur, ödəniş yoxdur. Açar yalnız sizin serverinizdə saxlanılır.</p>
-      <div class="field"><label for="gm-key">Google açarı</label><input id="gm-key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="AIza..."></div>
+    : `<div class="panel"><h2>Səyahət köməkçisi (pulsuz)</h2><p>1. aistudio.google.com/apikey ünvanına Google hesabınızla daxil olun. 2. «Create API key» basın. 3. Açarı (AIza... və ya AQ. ilə başlayır) kopyalayıb bura yazın. Kart tələb olunmur, ödəniş yoxdur. Açar yalnız sizin serverinizdə saxlanılır.</p>
+      <div class="field"><label for="gm-key">Google açarı</label><input id="gm-key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="AQ. və ya AIza ilə başlayan açar"></div>
       <div class="err" id="gm-err" role="alert"></div>
       <div class="btns"><button class="btn main" data-act="gm-save">Yadda saxla</button></div></div>`;
   let body: string;

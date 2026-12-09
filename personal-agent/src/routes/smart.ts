@@ -94,7 +94,7 @@ export function registerSmart(app: FastifyInstance, db: Db, opts: { ai?: AiFacto
     return { connected: !!k, masked: k ? `${k.slice(0, 6)}…${k.slice(-4)}` : null };
   });
   app.put('/api/settings/gemini', async (req, reply) => {
-    const p = z.object({ key: z.string().trim().regex(/^AIza[A-Za-z0-9_-]{30,}$/) }).safeParse(req.body);
+    const p = z.object({ key: z.string().trim().regex(/^[A-Za-z0-9._-]{30,}$/) }).safeParse(req.body);
     if (!p.success) return reply.code(400).send({ error: 'BAD_GEMINI_KEY' });
     setSetting(db, SMART.geminiKey, p.data.key);
     return { connected: true, masked: `${p.data.key.slice(0, 6)}…${p.data.key.slice(-4)}` };

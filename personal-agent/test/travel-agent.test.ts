@@ -125,6 +125,7 @@ describe('pulsuz Gemini ilə köməkçi', () => {
     const { call } = await setup((p) => ({ plan: async () => { used = p.provider; return Proposal.parse(proposal); } }));
     await call('PUT', '/api/settings/ai', { key: 'sk-ant-' + 'a'.repeat(30) });
     expect((await call('PUT', '/api/settings/gemini', { key: 'bad' })).statusCode).toBe(400);
+    expect((await call('PUT', '/api/settings/gemini', { key: 'AQ.' + 'c'.repeat(40) })).statusCode).toBe(200);
     expect((await call('PUT', '/api/settings/gemini', { key: 'AIza' + 'b'.repeat(35) })).statusCode).toBe(200);
     const id = (await call('POST', '/api/trip-requests', { prompt: 'Tbilisi üçün plan hazırla' })).json().id;
     await wait(call as never, id);
