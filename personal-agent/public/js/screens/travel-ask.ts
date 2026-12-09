@@ -13,10 +13,11 @@ const EXAMPLES = [
 ];
 
 export async function askView(): Promise<string> {
-  const list = await api<any[]>('GET', '/trip-requests');
+  const [list, gm, an] = await Promise.all([api<any[]>('GET', '/trip-requests'), api<{ connected: boolean }>('GET', '/settings/gemini'), api<{ connected: boolean }>('GET', '/settings/ai')]);
   const pill = (r: any) => r.status === 'pending' ? ['Araşdırılır', 'wait'] : r.status === 'failed' ? ['Alınmadı', 'late'] : r.trip_id ? ['Plan var', 'done'] : ['Hazırdır', 'done'];
   let h = `<div class="screen"><div class="top"><button class="back" data-go="seyahet">${ICON_BACK}Səyahətlər</button></div>`;
   h += '<div class="head3"><h1>Səyahət köməkçisi</h1><p class="note" style="margin:6px 0 0">Nə istədiyinizi sadə cümlə ilə yazın: tarix, büdcə, aktarma, şərtlər. Bayquş qiymətləri axtarıb təklif hazırlayacaq. Sifariş və ödəniş həmişə sizdə qalır.</p></div>';
+  if (!gm.connected && !an.connected) h += '<div class="opt"><b>Əvvəlcə pulsuz açarı qoşun</b><p class="note" style="margin:6px 0 0">Köməkçinin internetdə axtarması üçün Google-un pulsuz açarı lazımdır. Kart və ödəniş tələb olunmur, bir dəqiqə çəkir.</p><div class="top-actions"><button class="btn alt small" data-go="ayarlar">Ayarlara keç</button></div></div>';
   h += `<label class="lh" for="ask_prompt">Tapşırıq</label><textarea id="ask_prompt" class="askbox" rows="5" maxlength="2000" placeholder="Məs. 5 dekabr – 5 fevral arası mənə ən ucuz səyahət planı hazırla. Biletləri aktarmasız seç."></textarea>`;
   h += `<div class="top-actions"><button class="btn" data-ask="send">Araşdır</button></div>`;
   h += `<p class="lh">Nümunələr</p><div class="exlist">${EXAMPLES.map((e, i) => `<button class="ex" data-ask="ex:${i}">${esc(e)}</button>`).join('')}</div>`;
@@ -62,6 +63,10 @@ export async function askResultView(id: number, rerender: () => void): Promise<s
       h += '</div>';
     });
     if (r.trip_id) h += `<div class="top-actions"><button class="btn" data-go="seyahet/${r.trip_id}">Yaradılan planı aç</button></div>`;
+    const q = encodeURIComponent;
+    const dates = p.start_date ? ` on ${p.start_date}${p.end_date ? ` through ${p.end_date}` : ''}` : '';
+    const stay = p.start_date && p.end_date ? `&checkin=${p.start_date}&checkout=${p.end_date}` : '';
+    h += `<p class="lh">Özünüz yoxlayın</p><div class="top-actions">${link(`https://www.google.com/travel/flights?q=${q(`Flights from Baku to ${p.place}${dates}`)}`, 'Uçuşlar (Google Flights)')}${link(`https://www.booking.com/searchresults.html?ss=${q(p.place)}${stay}`, 'Yaşayış (Booking)')}</div>`;
     if (p.warnings.length) h += `<p class="lh">Nəzərə alın</p><ul class="bul bad">${p.warnings.map((a: string) => `<li>${esc(a)}</li>`).join('')}</ul>`;
     h += '<p class="note">Qiymətlər araşdırma anındakı göstəricidir. Sifarişdən əvvəl keçidlərdən yoxlayın.</p>';
   }

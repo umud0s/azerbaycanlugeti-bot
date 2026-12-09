@@ -33,7 +33,7 @@ function fold(id: string, title: string, status: string, panel: string, forceOpe
 }
 
 export async function settingsView(): Promise<string> {
-  const [s, ai, si, om] = await Promise.all([api<TgStatus>('GET', '/settings/telegram'), api<AiInfo>('GET', '/settings/ai'), api<SecInfo>('GET', '/settings/security'), api<{ connected: boolean }>('GET', '/settings/omdb')]);
+  const [s, ai, si, om, gm] = await Promise.all([api<TgStatus>('GET', '/settings/telegram'), api<AiInfo>('GET', '/settings/ai'), api<SecInfo>('GET', '/settings/security'), api<{ connected: boolean }>('GET', '/settings/omdb'), api<AiInfo>('GET', '/settings/gemini')]);
   const omHtml = om.connected
     ? `<div class="panel"><h2>Film məlumatı aktivdir</h2><p>Yeni film əlavə edəndə IMDb reytinqi və afişa avtomatik gəlir.</p><div class="btns"><button class="btn danger" data-act="om-remove">Açarı sil</button></div></div>`
     : `<div class="panel"><h2>Film reytinqi və afişa</h2><p>IMDb reytinqi və afişanın avtomatik gəlməsi üçün pulsuz OMDb açarı lazımdır (omdbapi.com → API Key, gündə 1000 sorğu). Açarı e-poçta göndərirlər.</p>
@@ -87,12 +87,19 @@ export async function settingsView(): Promise<string> {
         : `<div class="panel"><h2>Telefon bildirişləri</h2><p>Vaxtı çatan iş, görüş və ödənişlər, həmçinin hər səhər 08:30-da gündəlik hesabat bu telefona bildiriş kimi gəlsin. Telegram lazım deyil.</p>
           <div class="btns"><button class="btn main" data-act="push-on">Bildirişləri aç</button></div></div>`;
   const aiHtml = ai.connected
-    ? `<div class="panel"><h2>Bayquşun ağıllı funksiyaları aktivdir</h2><p>Anthropic açarı: <b class="num">${esc(ai.masked ?? '')}</b>. Bu bir açar iki işə yarayır: Xərclər bölməsində «Qəbz şəkli» ilə qəbzin oxunması və Səyahət planlarında «Bayquşa tapşır» ilə səyahətin araşdırılması.</p>
+    ? `<div class="panel"><h2>Qəbz oxuma aktivdir</h2><p>Anthropic açarı: <b class="num">${esc(ai.masked ?? '')}</b>. Xərclər bölməsində «Qəbz şəkli» düyməsi ilə qəbzin şəklini çəkin, məbləğ və mağaza avtomatik doldurulsun. Anthropic ödənişlidir; səyahət köməkçisi üçün pulsuz Google açarı kifayətdir.</p>
       <div class="btns"><button class="btn danger" data-act="ai-remove">Açarı sil</button></div></div>`
-    : `<div class="panel"><h2>Bayquşun ağıllı funksiyaları</h2><p>Qəbzin şəklindən məbləği oxumaq və Səyahət köməkçisinin sizin yerinizə araşdırma aparması üçün Anthropic API açarı lazımdır (console.anthropic.com). Hər ikisi eyni açarla işləyir. Açar yalnız sizin serverinizdə saxlanılır.</p>
+    : `<div class="panel"><h2>Qəbz oxuma</h2><p>Qəbzin şəklindən məbləğ, mağaza və kateqoriyanı oxumaq üçün Anthropic API açarı lazımdır (console.anthropic.com, ödənişlidir). Bu ixtiyaridir. Açar yalnız sizin serverinizdə saxlanılır.</p>
       <div class="field"><label for="ai-key">Anthropic açarı</label><input id="ai-key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sk-ant-..."></div>
       <div class="err" id="ai-err" role="alert"></div>
       <div class="btns"><button class="btn main" data-act="ai-save">Yadda saxla</button></div></div>`;
+  const gmHtml = gm.connected
+    ? `<div class="panel"><h2>Səyahət köməkçisi aktivdir</h2><p>Google açarı: <b class="num">${esc(gm.masked ?? '')}</b>. Şəxsi → Səyahət planları → «Bayquşa tapşır» ilə səyahət tapşırığı yaza bilərsiniz.</p>
+      <div class="btns"><button class="btn danger" data-act="gm-remove">Açarı sil</button></div></div>`
+    : `<div class="panel"><h2>Səyahət köməkçisi (pulsuz)</h2><p>1. aistudio.google.com/apikey ünvanına Google hesabınızla daxil olun. 2. «Create API key» basın. 3. «AIza...» ilə başlayan açarı kopyalayıb bura yazın. Kart tələb olunmur, ödəniş yoxdur. Açar yalnız sizin serverinizdə saxlanılır.</p>
+      <div class="field"><label for="gm-key">Google açarı</label><input id="gm-key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="AIza..."></div>
+      <div class="err" id="gm-err" role="alert"></div>
+      <div class="btns"><button class="btn main" data-act="gm-save">Yadda saxla</button></div></div>`;
   let body: string;
   if (!s.connected) {
     body = `<div class="panel"><h2>Telegram bildirişləri</h2>
@@ -122,7 +129,7 @@ export async function settingsView(): Promise<string> {
     <div class="head2"><h1>Ayarlar</h1></div>
     ${group('Ümumi', [soundRow, fold('push', 'Telefon bildirişləri', ps === 'on' ? 'Açıq' : ps === 'unsupported' ? 'Dəstəklənmir' : ps === 'denied' ? 'Bloklanıb' : 'Bağlı', pushHtml)])}
     ${group('Təhlükəsizlik', [fold('sec', 'İki mərhələli giriş', si.twofa ? 'Açıq' : 'Bağlı', secHtml, !!sec), usersHtml ? fold('usr', 'İstifadəçilər', '', usersHtml) : '', fold('log', 'Giriş jurnalı', lastLogin ? fmtDateTime(lastLogin.at) : '', logHtml)])}
-    ${group('Bağlantılar', [fold('tg', 'Telegram', s.connected && s.linked ? 'Bağlı' : s.connected ? 'Son addım' : 'Bağlı deyil', body), fold('ai', 'Qəbz oxuma', ai.connected ? 'Aktiv' : 'Açar yoxdur', aiHtml), fold('om', 'Film reytinqi', om.connected ? 'Aktiv' : 'Açar yoxdur', omHtml)])}
+    ${group('Bağlantılar', [fold('tg', 'Telegram', s.connected && s.linked ? 'Bağlı' : s.connected ? 'Son addım' : 'Bağlı deyil', body), fold('ai', 'Qəbz oxuma', ai.connected ? 'Aktiv' : 'Açar yoxdur', aiHtml), fold('gm', 'Səyahət köməkçisi', gm.connected ? 'Aktiv' : 'Açar yoxdur', gmHtml), fold('om', 'Film reytinqi', om.connected ? 'Aktiv' : 'Açar yoxdur', omHtml)])}
     <div style="height:24px"></div></div>`;
 }
 
@@ -187,13 +194,18 @@ export function handleSettingsClick(el: HTMLElement, rerender: () => void): bool
     })();
     return true;
   }
-  const other = el.closest<HTMLElement>('[data-act^="ai-"],[data-act^="om-"]');
+  const other = el.closest<HTMLElement>('[data-act^="ai-"],[data-act^="om-"],[data-act^="gm-"]');
   if (other) {
     const act = other.dataset.act!;
     void (async () => {
       try {
         if (act === 'ai-save') {
           await api('PUT', '/settings/ai', { key: (document.getElementById('ai-key') as HTMLInputElement).value.trim() });
+        } else if (act === 'gm-save') {
+          await api('PUT', '/settings/gemini', { key: (document.getElementById('gm-key') as HTMLInputElement).value.trim() });
+        } else if (act === 'gm-remove') {
+          if (other.dataset.armed !== '1') { other.dataset.armed = '1'; other.textContent = 'Əminsiniz? Təsdiq üçün yenidən toxunun'; return; }
+          await api('DELETE', '/settings/gemini');
         } else if (act === 'om-save') {
           await api('PUT', '/settings/omdb', { key: (document.getElementById('om-key') as HTMLInputElement).value.trim() });
         } else if (act === 'om-remove') {
@@ -205,8 +217,8 @@ export function handleSettingsClick(el: HTMLElement, rerender: () => void): bool
         }
         rerender();
       } catch (e) {
-        const err = document.getElementById(act.startsWith('om-') ? 'om-err' : 'ai-err');
-        if (err && (act === 'ai-save' || act === 'om-save')) err.textContent = errorText(e); else toast(errorText(e));
+        const err = document.getElementById(act.startsWith('om-') ? 'om-err' : act.startsWith('gm-') ? 'gm-err' : 'ai-err');
+        if (err && (act === 'ai-save' || act === 'om-save' || act === 'gm-save')) err.textContent = errorText(e); else toast(errorText(e));
       }
     })();
     return true;

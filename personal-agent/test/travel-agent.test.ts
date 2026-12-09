@@ -91,3 +91,43 @@ describe('səyahət köməkçisi', () => {
     expect(p.options[0].sources.map((s) => s.url)).toEqual(['https://x.com/a']);
   });
 });
+
+describe('pulsuz Gemini ilə köməkçi', () => {
+  const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+  const gem = (obj: unknown, sources: { uri: string; title: string }[] = []) => ({ candidates: [{ content: { parts: [{ text: JSON.stringify(obj) }] }, groundingMetadata: { groundingChunks: sources.map((s) => ({ web: s })) } }] });
+  it('google_search ilə sorğu göndərir, mənbələri axtarışdan götürür, modelin keçidlərini atır', async () => {
+    const { makeGeminiAgent } = await import('../src/ai/travel.js');
+    const seen: any[] = [];
+    const f = (async (u: string, init: any) => { seen.push({ u, h: init.headers, b: JSON.parse(init.body) }); return reply(gem({ ...proposal, options: [{ ...proposal.options[0], flights: [{ ...proposal.options[0].flights[0], link: 'https://fake.com' }] }] }, [{ uri: 'https://g/r1', title: 'kayak.com' }])); }) as unknown as typeof fetch;
+    const p = await makeGeminiAgent('AIza' + 'x'.repeat(35), f).plan('test', '2026-12-08');
+    expect(seen[0].u).toContain('generativelanguage.googleapis.com');
+    expect(seen[0].h['x-goog-api-key']).toMatch(/^AIza/);
+    expect(seen[0].b.tools[0]).toEqual({ google_search: {} });
+    expect(p.options[0].flights[0].link).toBeNull();
+    expect(p.options[0].sources).toEqual([{ title: 'kayak.com', url: 'https://g/r1' }]);
+    expect(p.options[0].total_azn).toBe(2400);
+  });
+  it('limit bitəndə axtarışsız plan qaytarır, qiymətləri silir və xəbərdarlıq yazır', async () => {
+    const { makeGeminiAgent } = await import('../src/ai/travel.js');
+    let n = 0;
+    const f = (async (_u: string, init: any) => { n++; return JSON.parse(init.body).tools ? reply({ error: { message: 'quota' } }, 429) : reply(gem(proposal)); }) as unknown as typeof fetch;
+    const p = await makeGeminiAgent('k', f).plan('test', '2026-12-08');
+    expect(n).toBe(2);
+    expect(p.options.every((o) => o.total_azn === null)).toBe(true);
+    expect(p.expenses).toEqual([]);
+    expect(p.warnings[0]).toContain('axtarışı');
+  });
+  it('səhv açar BAD_KEY olur; tapşırıq Gemini açarı varsa onunla göndərilir', async () => {
+    const { makeGeminiAgent } = await import('../src/ai/travel.js');
+    const f = (async () => reply({ error: { message: 'API key not valid' } }, 400)) as unknown as typeof fetch;
+    await expect(makeGeminiAgent('k', f).plan('t', '2026-12-08')).rejects.toThrow('BAD_KEY');
+    let used = '';
+    const { call } = await setup((p) => ({ plan: async () => { used = p.provider; return Proposal.parse(proposal); } }));
+    await call('PUT', '/api/settings/ai', { key: 'sk-ant-' + 'a'.repeat(30) });
+    expect((await call('PUT', '/api/settings/gemini', { key: 'bad' })).statusCode).toBe(400);
+    expect((await call('PUT', '/api/settings/gemini', { key: 'AIza' + 'b'.repeat(35) })).statusCode).toBe(200);
+    const id = (await call('POST', '/api/trip-requests', { prompt: 'Tbilisi üçün plan hazırla' })).json().id;
+    await wait(call as never, id);
+    expect(used).toBe('gemini');
+  });
+});

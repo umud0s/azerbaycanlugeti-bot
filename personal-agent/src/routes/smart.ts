@@ -9,7 +9,7 @@ import { getSetting, setSetting, delSetting } from '../telegram/store.js';
 import { bakuMonth, bakuDay } from '../money/dates.js';
 import { parseAmount } from '../money/amount.js';
 
-export const SMART = { aiKey: 'ai_key', planExtra: 'plan_extra_q', planMethod: 'plan_method' } as const;
+export const SMART = { aiKey: 'ai_key', geminiKey: 'gemini_key', planExtra: 'plan_extra_q', planMethod: 'plan_method' } as const;
 
 /** Qalan borc və aylıq minimum ödəniş; faizsiz və ya aylıq ödənişi olmayan öhdəliklər planda yoxdur. */
 export function planInputs(db: Db, now: Date): PlanDebt[] {
@@ -87,6 +87,19 @@ export function registerSmart(app: FastifyInstance, db: Db, opts: { ai?: AiFacto
     return { connected: true, masked: mask(p.data.key) };
   });
   app.delete('/api/settings/ai', async (_req, reply) => { delSetting(db, SMART.aiKey); return reply.code(204).send(); });
+
+  // --- Google Gemini açarı (pulsuz): səyahət köməkçisi üçün
+  app.get('/api/settings/gemini', async () => {
+    const k = getSetting(db, SMART.geminiKey);
+    return { connected: !!k, masked: k ? `${k.slice(0, 6)}…${k.slice(-4)}` : null };
+  });
+  app.put('/api/settings/gemini', async (req, reply) => {
+    const p = z.object({ key: z.string().trim().regex(/^AIza[A-Za-z0-9_-]{30,}$/) }).safeParse(req.body);
+    if (!p.success) return reply.code(400).send({ error: 'BAD_GEMINI_KEY' });
+    setSetting(db, SMART.geminiKey, p.data.key);
+    return { connected: true, masked: `${p.data.key.slice(0, 6)}…${p.data.key.slice(-4)}` };
+  });
+  app.delete('/api/settings/gemini', async (_req, reply) => { delSetting(db, SMART.geminiKey); return reply.code(204).send(); });
 
   app.post('/api/receipts/scan', { bodyLimit: 8 * 1024 * 1024 }, async (req, reply) => {
     const key = getSetting(db, SMART.aiKey);

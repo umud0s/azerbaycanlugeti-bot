@@ -41,7 +41,8 @@ export const Proposal = z.object({
 export type Proposal = z.infer<typeof Proposal>;
 
 export interface TravelAgent { plan(prompt: string, today: string): Promise<Proposal>; }
-export type TravelFactory = (apiKey: string) => TravelAgent;
+export type TravelProvider = { provider: 'anthropic' | 'gemini'; key: string };
+export type TravelFactory = (p: TravelProvider) => TravelAgent;
 
 const norm = (u: string): string => u.replace(/#.*$/, '').replace(/\/$/, '');
 
@@ -115,4 +116,67 @@ export function makeTravelAgent(apiKey: string, fetchFn: typeof fetch = fetch): 
       return keepSeenLinks(parsed.data, seen);
     },
   };
+}
+
+
+export const GEMINI_MODEL = 'gemini-2.5-flash';
+
+const NO_SEARCH_NOTE = 'Canlı qiymət axtarışı bu dəfə alınmadı. Aşağıdakı məbləğlər yoxdur, plan yalnız ümumi istiqamətdir. Qiymətləri keçidlərdən özünüz yoxlayın.';
+
+/** Pulsuz Google Gemini ilə eyni iş. Axtarış (grounding) alınmasa, qiymətsiz plan qaytarır və bunu açıq yazır. */
+export function makeGeminiAgent(apiKey: string, fetchFn: typeof fetch = fetch): TravelAgent {
+  const call = async (prompt: string, today: string, search: boolean) => {
+    const sys = search ? SYSTEM : `${SYSTEM}\n\nDİQQƏT: bu sorğuda veb axtarış yoxdur. Heç bir qiymət yazma: bütün price_azn, total_azn və amount_azn null/boş olsun, expenses boş massiv olsun. Yalnız marşrut, gün-gün plan və götürüləcəklər.`;
+    const res = await fetchFn(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`, {
+      method: 'POST',
+      headers: { 'x-goog-api-key': apiKey, 'content-type': 'application/json' },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: sys }] },
+        contents: [{ role: 'user', parts: [{ text: `Bugünkü tarix: ${today}.\n\nTapşırıq: ${prompt}` }] }],
+        ...(search ? { tools: [{ google_search: {} }] } : {}),
+      }),
+      signal: AbortSignal.timeout(240_000),
+    });
+    if (!res.ok) {
+      const t = await res.text().catch(() => '');
+      if (/API key|API_KEY/i.test(t)) throw new Error('BAD_KEY');
+      throw Object.assign(new Error(res.status === 429 ? 'QUOTA' : 'AI_FAILED'), { status: res.status });
+    }
+    const body = (await res.json()) as { candidates?: { content?: { parts?: { text?: string }[] }; groundingMetadata?: { groundingChunks?: { web?: { uri?: string; title?: string } }[] } }[] };
+    const c = body.candidates?.[0];
+    const text = (c?.content?.parts ?? []).map((p) => p.text ?? '').join('');
+    const sources = (c?.groundingMetadata?.groundingChunks ?? []).flatMap((g) => (g.web?.uri ? [{ title: g.web.title || 'Mənbə', url: g.web.uri }] : []));
+    return { text, sources };
+  };
+  return {
+    async plan(prompt, today) {
+      let r: { text: string; sources: { title: string; url: string }[] };
+      let searched = true;
+      try { r = await call(prompt, today, true); }
+      catch (e) {
+        const s = (e as { status?: number }).status;
+        if (e instanceof Error && e.message === 'BAD_KEY') throw e;
+        if (s === 429 || s === 400 || s === 403 || s === 404) { searched = false; r = await call(prompt, today, false); }
+        else throw e;
+      }
+      let json: unknown;
+      try { json = extractJson(r.text); } catch { throw new Error('NO_PROPOSAL'); }
+      const parsed = Proposal.safeParse(json);
+      if (!parsed.success) throw new Error('NO_PROPOSAL');
+      const p = parsed.data;
+      // Gemini keçidləri yönləndirmə ünvanıdır; modelin yazdığı keçidlər yoxlanıla bilmir. Yalnız axtarışın verdiyi mənbələr qalır.
+      const options = p.options.map((o) => ({
+        ...o,
+        flights: o.flights.map((f) => ({ ...f, link: null, price_azn: searched ? f.price_azn : null })),
+        stay: o.stay ? { ...o.stay, link: null, price_azn: searched ? o.stay.price_azn : null } : null,
+        total_azn: searched ? o.total_azn : null,
+        sources: searched ? r.sources.slice(0, 5) : [],
+      }));
+      return { ...p, options, expenses: searched ? p.expenses : [], warnings: searched ? p.warnings : [NO_SEARCH_NOTE, ...p.warnings] };
+    },
+  };
+}
+
+export function makeTravelAgentFor(p: TravelProvider): TravelAgent {
+  return p.provider === 'gemini' ? makeGeminiAgent(p.key) : makeTravelAgent(p.key);
 }

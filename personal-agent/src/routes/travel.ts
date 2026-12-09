@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { FastifyInstance } from 'fastify';
 import type { Db } from '../db/index.js';
-import { makeTravelAgent, Proposal, type TravelFactory } from '../ai/travel.js';
+import { makeTravelAgentFor, Proposal, type TravelFactory, type TravelProvider } from '../ai/travel.js';
 import { getSetting } from '../telegram/store.js';
 import { SMART } from './smart.js';
 import { bakuDay } from '../money/dates.js';
@@ -9,7 +9,8 @@ import { bakuDay } from '../money/dates.js';
 const q = (azn: number): number => Math.round(azn * 100);
 
 const ERRORS: Record<string, string> = {
-  BAD_KEY: 'Anthropic açarı qəbul olunmadı. Ayarlar bölməsində açarı yoxlayın.',
+  BAD_KEY: 'Açar qəbul olunmadı. Ayarlar bölməsində açarı yoxlayın.',
+  QUOTA: 'Pulsuz gündəlik limit bitib. Bir az sonra və ya sabah yenidən cəhd edin.',
   SEARCH_UNAVAILABLE: 'Veb axtarış bu açar üçün qoşulmayıb. Anthropic konsolunda Settings → Privacy bölməsində «Web search»i aktiv edin.',
   NO_PROPOSAL: 'Araşdırma başa çatdı, amma nəticə oxuna bilmədi. Tapşırığı bir az dəqiqləşdirib yenidən yazın.',
   AI_FAILED: 'Araşdırma alınmadı. Bir azdan yenidən cəhd edin.',
@@ -20,7 +21,7 @@ type Row = { id: number; prompt: string; status: string; proposal: string | null
 
 export function registerTravel(app: FastifyInstance, db: Db, opts: { travel?: TravelFactory; now?: () => Date } = {}): void {
   const now = opts.now ?? (() => new Date());
-  const agent = opts.travel ?? ((k: string) => makeTravelAgent(k));
+  const agent = opts.travel ?? makeTravelAgentFor;
 
   /** Bu proses hazırda işlədən tapşırıqlar. Serverin yenidən başlamasından qalan «pending» sətirləri sonradan təmizlənir. */
   const inflight = new Set<string>();
@@ -35,7 +36,7 @@ export function registerTravel(app: FastifyInstance, db: Db, opts: { travel?: Tr
     error: r.error ? (ERRORS[r.error] ?? r.error) : null,
   });
 
-  async function run(id: number, key: string, prompt: string): Promise<void> {
+  async function run(id: number, key: TravelProvider, prompt: string): Promise<void> {
     try {
       const p = await agent(key).plan(prompt, bakuDay(now().toISOString()));
       db.prepare("UPDATE trip_requests SET status = 'done', proposal = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?").run(JSON.stringify(p), id);
@@ -48,8 +49,11 @@ export function registerTravel(app: FastifyInstance, db: Db, opts: { travel?: Tr
   app.post('/api/trip-requests', async (req, reply) => {
     const p = z.object({ prompt: z.string().trim().min(8).max(2000) }).safeParse(req.body);
     if (!p.success) return reply.code(400).send({ error: 'VALIDATION' });
-    const key = getSetting(db, SMART.aiKey);
-    if (!key) return reply.code(409).send({ error: 'NO_AI_KEY' });
+    // Pulsuz Gemini açarı varsa o seçilir; yoxdursa Anthropic.
+    const gem = getSetting(db, SMART.geminiKey);
+    const ant = getSetting(db, SMART.aiKey);
+    const key: TravelProvider | null = gem ? { provider: 'gemini', key: gem } : ant ? { provider: 'anthropic', key: ant } : null;
+    if (!key) return reply.code(409).send({ error: 'NO_TRAVEL_KEY' });
     sweep();
     if ((db.prepare("SELECT COUNT(*) AS n FROM trip_requests WHERE status = 'pending'").get() as { n: number }).n >= 3) return reply.code(429).send({ error: 'TOO_MANY' });
     const id = Number(db.prepare('INSERT INTO trip_requests(prompt) VALUES (?)').run(p.data.prompt).lastInsertRowid);
