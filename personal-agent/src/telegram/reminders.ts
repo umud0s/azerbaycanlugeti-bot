@@ -4,7 +4,8 @@ import { formatAmount } from '../money/amount.js';
 import { bakuToIso } from '../work/recurrence.js';
 import { categoryLabel, payTypeLabel } from '../debts.js';
 
-export type Reminder = { key: string; text: string };
+/** `url`: bildirişə toxunanda açılacaq ünvan; `med`: bildirişdən birbaşa «Qəbul etdim» demək üçün. */
+export type Reminder = { key: string; text: string; url?: string; med?: { id: number; time: string; day: string } };
 
 const MIN = 60_000;
 /** Vaxtı keçəndən sonra bu qədər müddət ərzində xatırlatma hələ də göndərilir (server dayanıbsa). */
@@ -70,15 +71,23 @@ export function dueReminders(db: Db, nowDate: Date): Reminder[] {
     "SELECT id, title, at, remind_before_min AS before FROM health_entries WHERE at IS NOT NULL AND status = 'planned'",
   ).all() as Row[];
   collect(health, 'health', 'Sağlamlıq', now, null, out);
-  // Dərman: gündə bir neçə dəfə, hər vaxt üçün ayrıca; 2 saat ərzində hələ də xatırladılır.
+  // Dərman: hər qəbul vaxtı üçün ayrıca. Əvvəlcədən xəbərdarlıq (varsa), vaxtında xatırlatma, qəbul edilməyibsə 15 və 45 dəqiqə sonra təkrar.
   const today = bakuDay(nowDate.toISOString());
-  const meds = db.prepare('SELECT id, name, dose, times, start_date, end_date FROM medications WHERE active = 1').all() as { id: number; name: string; dose: string | null; times: string; start_date: string | null; end_date: string | null }[];
+  const meds = db.prepare('SELECT id, name, dose, times, start_date, end_date, remind_before_min AS lead FROM medications WHERE active = 1 AND remind = 1').all() as { id: number; name: string; dose: string | null; times: string; start_date: string | null; end_date: string | null; lead: number }[];
+  const taken = new Set((db.prepare('SELECT med_id, time FROM med_intakes WHERE day = ?').all(today) as { med_id: number; time: string }[]).map((r) => `${r.med_id}|${r.time}`));
   for (const m of meds) {
     if ((m.start_date && today < m.start_date) || (m.end_date && today > m.end_date)) continue;
+    const what = `${m.name}${m.dose ? ` · ${m.dose}` : ''}`;
     for (const t of m.times.split(',').map((x) => x.trim()).filter(Boolean)) {
+      if (taken.has(`${m.id}|${t}`)) continue;
       const at = Date.parse(bakuToIso(today, t));
-      if (Number.isNaN(at) || now < at || now > at + MED_GRACE_MS) continue;
-      out.push({ key: `med:${m.id}:${today}:${t}`, text: `Dərman vaxtı: ${m.name}${m.dose ? ` · ${m.dose}` : ''}\nSaat ${t}` });
+      if (Number.isNaN(at)) continue;
+      const base = { url: '/#dermanlar', med: { id: m.id, time: t, day: today } };
+      if (m.lead > 0 && now >= at - m.lead * MIN && now < at) out.push({ ...base, key: `medpre:${m.id}:${today}:${t}`, text: `${m.lead} dəqiqədən sonra dərman vaxtı: ${what}\nSaat ${t}` });
+      if (now >= at && now <= at + MED_GRACE_MS) out.push({ ...base, key: `med:${m.id}:${today}:${t}`, text: `Dərman vaxtı: ${what}\nSaat ${t}` });
+      // Yalnız ən son çatmış təkrar göndərilir (server dayanıbsa bir neçəsi birdən getməsin).
+      const nag = now >= at + 45 * MIN ? 2 : now >= at + 15 * MIN ? 1 : 0;
+      if (nag && now <= at + MED_GRACE_MS) out.push({ ...base, key: `medre:${m.id}:${today}:${t}:${nag}`, text: `Dərmanı qəbul etdiniz? ${what}\nSaat ${t}. Qəbul etmisinizsə, tətbiqdə «Qəbul etdim» düyməsinə toxunun.` });
     }
   }
   const debts = db.prepare(

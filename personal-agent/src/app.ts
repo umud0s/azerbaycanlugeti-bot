@@ -22,6 +22,7 @@ import { registerToday } from './routes/today.js';
 import type { AiFactory } from './ai/anthropic.js';
 import type { TravelFactory } from './ai/travel.js';
 import { registerTravel } from './routes/travel.js';
+import { registerMeds } from './routes/meds.js';
 
 export type Deps = { config: Config; db: Db; tenants?: Tenants; telegram?: TgFactory; ai?: AiFactory; travel?: TravelFactory; now?: () => Date; push?: PushSender; omdb?: OmdbFactory };
 
@@ -37,6 +38,7 @@ export function buildApp(deps: Deps): FastifyInstance {
   registerResources(app, db, deps.now);
   registerFinance(app, db, deps.now);
   registerTrips(app, db, deps.now);
+  registerMeds(app, db, deps.now);
   registerTravel(app, db, { travel: deps.travel, now: deps.now });
   registerSettings(app, db, deps.telegram);
   registerSecurity(app, db, deps.now);

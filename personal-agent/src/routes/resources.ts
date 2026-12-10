@@ -128,6 +128,7 @@ const makeSpecs = (db: Db, now: () => Date): ResourceSpec[] => [
     create: z.object({
       name: reqText(), dose: optText, times: z.string().trim().min(1).max(100),
       start_date: dateText.nullish(), end_date: dateText.nullish(), active: z.number().int().min(0).max(1).optional(),
+      remind: z.number().int().min(0).max(1).optional(), remind_before_min: z.number().int().min(0).max(120).optional(),
     }),
     prepare: (data) => {
       if (data.times !== undefined) {

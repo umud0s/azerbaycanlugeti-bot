@@ -1,3 +1,4 @@
+import { slotsFor } from './meds.js';
 import type { FastifyInstance } from 'fastify';
 import type { Db } from '../db/index.js';
 import { bakuDay, bakuMonth, addDays, addMonths } from '../money/dates.js';
@@ -42,12 +43,9 @@ export function buildToday(db: Db, now: Date) {
     else if (day < today) items.push({ kind: 'task', id: t.id, time: null, title: t.title, sub: `Tapşırıq · ${diffDays(day, today)} gün gecikib`, flag: 'late', go: 'tapshiriqlar' });
   }
 
-  const meds = db.prepare('SELECT id, name, dose, times, start_date, end_date FROM medications WHERE active = 1').all() as { id: number; name: string; dose: string | null; times: string; start_date: string | null; end_date: string | null }[];
-  for (const m of meds) {
-    if ((m.start_date && m.start_date > today) || (m.end_date && m.end_date < today)) continue;
-    for (const t of m.times.split(',').map((s) => s.trim()).filter(Boolean)) {
-      items.push({ kind: 'med', id: m.id, time: t, title: m.name, sub: m.dose ? `Dərman · ${m.dose}` : 'Dərman', flag: null, go: 'dermanlar' });
-    }
+  for (const s of slotsFor(db, today)) {
+    if (s.taken) continue;
+    items.push({ kind: 'med', id: s.med_id, time: s.time, title: s.name, sub: s.dose ? `Dərman · ${s.dose}` : 'Dərman', flag: null, go: 'dermanlar' });
   }
 
   const soon = addDays(today, 3);

@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { medsToday } from './screens/meds.js';
 import { api } from './api.js';
 import { fmtDateTime, bakuNowLocal, isoToBakuLocal } from './time.js';
 import { bakuDay } from '../../src/money/dates.js';
@@ -37,15 +38,17 @@ function chartSvg(points: { at: string; value: number }[]): string {
 export const healthSpecs: Spec[] = [
   {
     id: 'dermanlar', parent: 'sexsi', title: 'Dərman cədvəli', addLabel: 'Yeni dərman',
-    load: () => api<any[]>('GET', '/medications'),
-    homeText: (d: any[]) => `${d.filter((m) => m.active).length} aktiv dərman`,
-    tiles: (d: any[]) => [
-      { k: 'Aktiv', v: String(d.filter((m) => m.active).length) },
-      { k: 'Gündəlik qəbul', v: String(d.filter((m) => m.active).reduce((s, m) => s + m.times.split(',').length, 0)) },
+    load: async () => { const [list, today] = await Promise.all([api<any[]>('GET', '/medications'), api<any>('GET', '/medications/today')]); return { list, today }; },
+    homeText: (d: any) => `${d.list.filter((m: any) => m.active).length} aktiv dərman`,
+    tiles: (d: any) => [
+      { k: 'Bu gün qəbul', v: d.today.total_n ? `${d.today.taken_n}/${d.today.total_n}` : '—' },
+      { k: 'Son 7 gün', v: d.today.week_pct === null ? '—' : `${d.today.week_pct}%` },
+      { k: 'Aktiv', v: String(d.list.filter((m: any) => m.active).length) },
     ],
-    rows: (d: any[]) => d.map((m) => ({
+    extra: (d: any) => medsToday(d.today),
+    rows: (d: any) => d.list.map((m: any) => ({
       item: m, title: m.name,
-      meta: [m.times, m.dose, m.end_date && `${m.end_date} tarixinədək`].filter(Boolean).join(' · '),
+      meta: [m.times, m.dose, m.end_date && `${m.end_date} tarixinədək`, !m.remind ? 'Xatırlatma söndürülüb' : m.remind_before_min ? `${m.remind_before_min} dəq əvvəl xatırladılır` : 'Vaxtında xatırladılır'].filter(Boolean).join(' · '),
       pill: pillFor({ on: ['Aktiv', 'done'], off: ['Dayandırılıb', ''] }, m.active ? 'on' : 'off'),
     })),
     form: crudForm('/medications', [
@@ -54,6 +57,8 @@ export const healthSpecs: Spec[] = [
       { key: 'times', label: 'Qəbul saatları', kind: 'text', required: true, placeholder: '08:00, 20:00' },
       { key: 'start_date', label: 'Başlanğıc tarixi', kind: 'date' },
       { key: 'end_date', label: 'Son tarix', kind: 'date' },
+      { key: 'remind', label: 'Xatırlatma bildirişi', kind: 'ref', options: [['1', 'Açıqdır'], ['0', 'Söndürülüb']] },
+      { key: 'remind_before_min', label: 'Əvvəlcədən xəbərdarlıq', kind: 'ref', options: [['0', 'Yalnız vaxtında'], ['5', '5 dəqiqə əvvəl'], ['10', '10 dəqiqə əvvəl'], ['15', '15 dəqiqə əvvəl'], ['30', '30 dəqiqə əvvəl']] },
       { key: 'active', label: 'Vəziyyət', kind: 'ref', options: [['1', 'Aktiv'], ['0', 'Dayandırılıb']] },
     ], 'Yeni dərman', 'Dərmanı düzəlt'),
   },

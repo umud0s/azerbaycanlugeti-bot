@@ -19,7 +19,9 @@ const FLAG: Record<string, string> = { late: 'Gecikir', conflict: 'Üst-üstə',
 function row(i: Item): string {
   const dot = i.kind === 'task'
     ? `<button class="dot done" data-done="${i.id}" aria-label="Tamamlandı: ${esc(i.title)}"></button>`
-    : `<span class="dot k-${i.kind}" aria-hidden="true"></span>`;
+    : i.kind === 'med' && i.time
+      ? `<button class="dot done" data-take="${i.id}:${esc(i.time)}" aria-label="Qəbul etdim: ${esc(i.title)}"></button>`
+      : `<span class="dot k-${i.kind}" aria-hidden="true"></span>`;
   const pill = i.flag ? `<span class="pill ${i.flag}">${FLAG[i.flag]}</span>` : '';
   return `<div class="trow">${dot}<button class="tbody" data-go="${i.go}"><span class="tt">${i.time ? `<b class="num">${esc(i.time)}</b> ` : ''}${esc(i.title)}</span><span class="ts">${esc(i.sub)}</span></button>${pill}</div>`;
 }

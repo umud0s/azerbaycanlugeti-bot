@@ -26,14 +26,14 @@ export async function runTick(db: Db, client: TgClient | null, now: Date, push?:
   const hasPush = !!push && listSubs(db).length > 0;
   if (!tg && !hasPush) return;
   /** Ən azı bir kanala çatıbsa true. */
-  const deliver = async (text: string): Promise<boolean> => {
+  const deliver = async (text: string, extra: { url?: string; med?: { id: number; time: string; day: string } } = {}): Promise<boolean> => {
     let ok = false;
     if (tg) { try { await tg.client.sendMessage(tg.chatId, text); ok = true; } catch (e) { console.error('Telegram mesajı göndərilmədi:', (e as Error).message); } }
-    if (hasPush && (await pushToAll(db, push!, text))) ok = true;
+    if (hasPush && (await pushToAll(db, push!, text, 'Bayquş', extra))) ok = true;
     return ok;
   };
   for (const r of dueReminders(db, now)) {
-    if (await deliver(r.text)) markSent(db, r.key);
+    if (await deliver(r.text, { url: r.url, med: r.med })) markSent(db, r.key);
   }
   const today = bakuDay(now.toISOString());
   const mins = bakuMinutes(now);

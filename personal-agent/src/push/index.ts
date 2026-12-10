@@ -40,8 +40,8 @@ export function listSubs(db: Db): PushSub[] {
 }
 
 /** Bütün abunə olmuş cihazlara göndərir; ən azı birinə çatıbsa true. Ölü abunəliklər silinir. */
-export async function pushToAll(db: Db, sender: PushSender, body: string, title = 'Bayquş'): Promise<boolean> {
-  const payload = JSON.stringify({ title, body, url: '/' });
+export async function pushToAll(db: Db, sender: PushSender, body: string, title = 'Bayquş', extra: { url?: string; med?: { id: number; time: string; day: string } } = {}): Promise<boolean> {
+  const payload = JSON.stringify({ title, body, url: extra.url ?? '/', med: extra.med });
   let ok = false;
   for (const s of listSubs(db)) {
     try {

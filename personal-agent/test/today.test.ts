@@ -27,7 +27,7 @@ describe('/api/today', () => {
     // 2026-12-07 Bakı: UTC+4
     db.prepare("INSERT INTO meetings (topic, at, duration_min) VALUES ('A görüşü','2026-12-07T06:00:00Z',60),('B görüşü','2026-12-07T06:30:00Z',60)").run();
     db.prepare("INSERT INTO tasks (title, due_at) VALUES ('Bu gün iş','2026-12-07T12:00:00Z'),('Köhnə iş','2026-12-04T12:00:00Z'),('Sabah iş','2026-12-08T12:00:00Z')").run();
-    db.prepare("INSERT INTO medications (name, dose, times) VALUES ('Vitamin D','1 həb','08:30, 20:00')").run();
+    db.prepare("INSERT INTO medications (name, dose, times, created_at) VALUES ('Vitamin D','1 həb','08:30, 20:00','2026-01-01T00:00:00Z')").run();
     const r = (await call('GET', '/api/today')).json();
     const titles = r.items.map((i: { title: string }) => i.title);
     expect(titles).not.toContain('Sabah iş');

@@ -5,6 +5,7 @@ import { homeView, handleHomeClick } from './screens/home.js';
 import { sectionView } from './screens/section.js';
 import { leafView, handleLeafClick, openAddForm } from './screens/leaf.js';
 import { settingsView, handleSettingsClick } from './screens/settings.js';
+import { handleMedClick } from './screens/meds.js';
 import { tripView, handleTripClick } from './screens/trip.js';
 import { askView, askResultView, handleAskClick, restoreDraft } from './screens/travel-ask.js';
 import { closeSheet, esc, toast, openQuick } from './ui.js';
@@ -78,7 +79,7 @@ const keyRelease = () => { if (keyHeld) { keyHeld = false; play('keyup'); } };
 document.addEventListener('pointerup', keyRelease);
 document.addEventListener('pointercancel', keyRelease);
 function clickSound(el: HTMLElement): void {
-  if (el.closest('.card1, [data-done], [data-row], [data-add], [data-top], [data-logout]')) return; // öz səsi var
+  if (el.closest('.card1, [data-done], [data-take], [data-row], [data-add], [data-top], [data-logout]')) return; // öz səsi var
   if (el.closest('[data-owl]')) play('hoot');
   else if (el.closest('.back')) play('back');
   else if (el.closest('[data-chip]')) play('tick');
@@ -111,6 +112,7 @@ document.addEventListener('click', (e) => {
   if (go) { location.hash = go.dataset.go!; return; }
   if (handleHomeClick(el, () => void render())) return;
   if (handleSettingsClick(el, () => void render())) return;
+  if (handleMedClick(el, () => void render())) return;
   if (handleTripClick(el)) return;
   if (handleAskClick(el)) return;
   if (!handleLeafClick(el)) return;
