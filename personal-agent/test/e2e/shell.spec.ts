@@ -48,12 +48,12 @@ describe('app shell', () => {
     expect(last).toBeGreaterThan(140);
     await page.close();
   });
-  it('fon tünd göydür, bayquş qeydi şüşə kartdır', async () => {
+  it('fon tünd göydür, bayquş qeydi düz yarımşəffaf kartdır', async () => {
     const { page } = await newPhone(browser);
     await login(page, srv.url);
-    const c = await page.evaluate(() => ({ bg: getComputedStyle(document.documentElement).backgroundColor, note: getComputedStyle(document.querySelector('.anote')!).backgroundImage }));
+    const c = await page.evaluate(() => ({ bg: getComputedStyle(document.documentElement).backgroundColor, note: getComputedStyle(document.querySelector('.anote')!).backgroundColor }));
     expect(c.bg).toBe('rgb(11, 22, 48)');
-    expect(c.note).toContain('linear-gradient');
+    expect(c.note).toBe('rgba(12, 24, 50, 0.5)');
     await page.close();
   });
   it('Maliyyə shows the bento panel above the sub cards', async () => {

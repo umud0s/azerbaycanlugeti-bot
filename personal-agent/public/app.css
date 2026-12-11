@@ -1,12 +1,12 @@
-/* Bayquş: tünd göy fon, mis vurğu, buzlu şüşə kartlar və mis lövhə düymələr.
+/* Bayquş: tünd göy fon, mis vurğu. Minimalist üslub: düz səthlər, nazik xətlər, kölgəsiz və parıltısız.
    Bir şrift (League Spartan), böyük hərflə yazılan etiket yoxdur. Yalnız tünd rejim. */
 :root {
   --bg: #0b1630;
   --bg2: #0a1328;
   --ink: #eef2fa;
   --mute: #b6c1d8;
-  --line: rgba(255,255,255,.14);
-  --line2: rgba(255,255,255,.26);
+  --line: rgba(255,255,255,.1);
+  --line2: rgba(255,255,255,.22);
   --soft: rgba(16,28,56,.55);
   --accent: #e0924d;      /* mis */
   --accent-ink: #2a1404;
@@ -14,10 +14,10 @@
   --cu2: #e0924d;
   --cu3: #a85a22;
   --alert: #ff9d92;
-  --glass: linear-gradient(160deg, rgba(52,72,118,.58), rgba(16,28,56,.62));
-  --glass-edge: inset 0 0 0 1px rgba(255,255,255,.13), inset 0 1px 0 rgba(255,255,255,.26), 0 14px 22px -14px rgba(0,0,0,.75);
-  --plate: linear-gradient(155deg, #f6b97f, #d0803f 55%, #96501f);
-  --plate-edge: inset 0 1px 0 rgba(255,255,255,.55), inset 0 -2px 6px rgba(70,25,0,.45), 0 10px 18px -10px rgba(0,0,0,.8);
+  --glass: rgba(12,24,50,.5);
+  --glass-edge: inset 0 0 0 1px var(--line);
+  --plate: var(--cu2);
+  --plate-edge: none;
   --font: "League Spartan", "Century Gothic", "Trebuchet MS", system-ui, sans-serif;
   /* şrift pilləsi: böyükdən kiçiyə */
   --t1: clamp(40px, 12.5vw, 56px);
@@ -61,7 +61,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 /* ortaq səthlər: buzlu şüşə kart və mis lövhə */
 .card2, .panel, .tile, .agent, .anote, .did, .ritual, .mstrip, .setgroup, .qbtn, .opt, .hello {
   background: var(--glass); box-shadow: var(--glass-edge);
-  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
 }
 
 /* üst zolaq */
@@ -417,3 +417,80 @@ a.swt { display: inline-flex; align-items: center; text-decoration: none; }
 .spin { flex: none; width: 22px; height: 22px; margin-top: 2px; border-radius: 50%; border: 3px solid var(--line2); border-top-color: var(--cu1); animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .spin { animation-duration: 3s; } }
+
+/* ===== Minimalist təbəqə: eyni fon, şrift və rənglər; daha az bəzək, daha çox boşluq ===== */
+#app { gap: 18px; }
+.home { gap: 28px; }
+h1, h2, h3, .item .t, .amt, .btn, .tile .v, .card2 h3, .card1 h2, .head2 h1, .head3 h1, .qbtn b, .mstrip b, .date2 b, .tile b, .panel h2 { font-weight: 700; }
+.card2, .panel, .tile, .agent, .anote, .did, .ritual, .mstrip, .setgroup, .qbtn, .opt, .hello { border-radius: 14px; }
+.hello { padding: 14px 16px 16px; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.hello .topbar { top: 6px; right: 0; }
+.card1 { border-radius: 16px; min-height: 96px; padding: 16px 18px; }
+.card1:active, .card1.pressed { transform: none; opacity: .88; }
+.card2 { min-height: 124px; gap: 14px; padding: 14px; }
+.card2:active, .tile:active, .mstrip:active, .anote:active { transform: none; opacity: .85; }
+.dp-morning, .dp-evening { background-image: none; }
+.iconbtn { background: none; box-shadow: none; border-radius: 12px; color: var(--mute); }
+.iconbtn:active { transform: none; opacity: .7; }
+
+/* siyahı: kartsız, yalnız nazik xətlər */
+.tile { background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; padding: 12px 0 10px; border-radius: 0; border-top: 1px solid var(--line2); }
+.tile .v { font-size: var(--t3); }
+.tiles, .bento { gap: 16px; }
+.tiles { grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); }
+.tile.inv { background: none; color: var(--ink); }
+.tile.inv .lab { color: var(--mute); opacity: 1; }
+.rows { border-top: 1px solid var(--line); }
+.item { padding: 16px 0; }
+.item .t { font-size: 18px; }
+.trow { padding: 14px 0; }
+.trow .dot { width: 22px; height: 22px; border-width: 1.5px; }
+.trow .dot.done.on { background: var(--cu2); }
+.sec, .lh, .field label, .agent .lab, .anote .lab { font-weight: 600; }
+.lh { margin: 28px 0 6px; }
+
+/* düymələr və çiplər: düz */
+.btn { padding: 14px; font-size: var(--tb); font-weight: 700; }
+.btn.main, .chip[aria-pressed="true"], .pill-agent, .panel.fill { box-shadow: none; }
+.btn.alt { background: none; border: 1px solid var(--line2); }
+.btn.danger { border-width: 1px; }
+.chip { background: none; border-width: 1px; min-height: 38px; padding: 7px 14px; font-weight: 500; }
+.chip[aria-pressed="true"] { font-weight: 600; }
+.fab { box-shadow: 0 8px 16px -10px rgba(0,0,0,.6); padding: 13px 22px; font-weight: 700; }
+.pill { border-width: 1px; background: none; font-weight: 600; }
+.pill.done { background: rgba(224,146,77,.16); color: var(--cu1); box-shadow: none; border-color: transparent; }
+.pill.due { background: rgba(224,146,77,.16); color: var(--cu1); }
+.pill.wait { background: none; }
+.pill.late, .pill.conflict { background: rgba(255,157,146,.12); }
+.swt { background: none; }
+.swt.on { background: rgba(224,146,77,.18); color: var(--cu1); box-shadow: inset 0 0 0 1px var(--cu2); }
+.mood { background: none; }
+.mood.on { background: rgba(224,146,77,.18); color: var(--cu1); box-shadow: inset 0 0 0 1px var(--cu2); }
+.rn { background: none; color: var(--cu1); box-shadow: inset 0 0 0 1px var(--cu2); }
+.rfocus.done .box { background: var(--cu2); }
+
+/* göstəricilər */
+.bar { height: 4px; background: rgba(255,255,255,.12); box-shadow: none; }
+.bar > i { background: var(--cu2); border-radius: 4px; }
+.bar.over > i { background: var(--alert); }
+
+/* sahələr və pəncərələr */
+.field input, .field select, .area, .rin input, .askbox { background: none; border-width: 1px; border-radius: 12px; }
+.sheet { background: #0d1a36; box-shadow: none; border-top: 1px solid var(--line2); border-radius: 20px 20px 0 0; }
+.toast { background: #12234a; box-shadow: none; border: 1px solid var(--line2); font-weight: 500; }
+.scrim { background: rgba(3,8,20,.55); }
+
+/* alt naviqasiya: yalnız ikonlar, aktiv olan misdir */
+.tabs { background: rgba(8,16,34,.86); gap: 4px; padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); }
+.tab { min-height: 50px; background: none; box-shadow: none; border-radius: 12px; color: var(--mute); }
+.tab:active { transform: none; opacity: .7; }
+.tab.on { background: none; box-shadow: none; color: var(--cu2); }
+.quick { margin-top: -22px; box-shadow: 0 0 0 3px #0a1630; background: var(--cu2); }
+.owlbtn img { box-shadow: none; }
+.quick:active { transform: none; opacity: .85; }
+
+/* qalan kölgələr */
+.login .owl, #splash img { box-shadow: none; }
+.cal .day { background: none; box-shadow: inset 0 0 0 1px var(--line); }
+.opt.best { outline-width: 1px; }
+.bento .tile { background: var(--glass); border: 1px solid var(--line); border-radius: 14px; padding: 14px; box-shadow: none; }
