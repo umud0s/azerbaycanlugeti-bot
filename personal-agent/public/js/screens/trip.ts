@@ -60,10 +60,10 @@ export async function tripView(id: number, rerender: () => void): Promise<string
   h += '<p class="lh">Gün-gün plan</p>';
   if (plan.length) {
     let lastDay = '#';
-    h += `<div class="tlist">${plan.map((i) => {
-      const head = i.day !== lastDay ? `<div class="dayhead"><span>${i.day ? esc(fmtDay(i.day)) : 'Günü seçilməyib'}</span><span></span></div>` : '';
+    h += `<div class="tline">${plan.map((i) => {
+      const head = i.day !== lastDay ? `<div class="tdh"><span></span><span class="tl"></span><b>${i.day ? esc(fmtDay(i.day)) : 'Günü seçilməyib'}</b></div>` : '';
       lastDay = i.day;
-      return head + row(i, i.time ?? '');
+      return head + `<div class="tev"><span class="tm num">${esc(i.time ?? '')}</span><span class="tl"><button class="dot done${i.done ? ' on' : ''}" data-titem="toggle:${i.id}" aria-pressed="${i.done}" aria-label="${i.done ? 'Geri qaytar' : 'Hazırdır'}: ${esc(i.title)}"></button></span><button class="tbody" data-titem="edit:${i.id}"><span class="tt">${esc(i.title)}</span></button></div>`;
     }).join('')}</div>`;
   } else h += '<p class="empty">Hər gün üçün nə edəcəyinizi yazın.</p>';
   h += '<div class="top-actions"><button class="btn alt small" data-trip="add:plan">Plan əlavə et</button></div>';

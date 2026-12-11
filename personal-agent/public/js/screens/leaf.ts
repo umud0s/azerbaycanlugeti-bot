@@ -41,7 +41,8 @@ const EMPTY: Record<string, string> = {
 const emptyHtml = (spec: Spec, chip: string): string => {
   const first = spec.chips?.[0]?.id ?? '';
   const text = spec.chips && chip !== first ? 'Bu süzgəcə uyğun heç nə yoxdur.' : (EMPTY[spec.id] ?? 'Burada hələ heç nə yoxdur. İlk qeydi əlavə edin.');
-  return `<div class="empty2"><img src="/icons/icon-192.png" width="64" height="64" alt="" decoding="async"><p>${esc(text)}</p></div>`;
+  const add = spec.form && (!spec.chips || chip === first) ? `<button class="btn alt small" data-add>${esc(spec.addLabel ?? 'Əlavə et')}</button>` : '';
+  return `<div class="empty2"><p>${esc(text)}</p>${add}</div>`;
 };
 
 /** «+» düyməsindən gələndə yeni qeyd formasını dərhal açır. */

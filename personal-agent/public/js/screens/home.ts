@@ -16,14 +16,14 @@ type Today = {
 const PERIOD = { morning: 'Səhər', day: 'Gündüz', evening: 'Axşam' } as const;
 const FLAG: Record<string, string> = { late: 'Gecikir', conflict: 'Üst-üstə', due: 'Yaxındır' };
 
-function row(i: Item): string {
+function row(i: Item, big = false): string {
   const dot = i.kind === 'task'
     ? `<button class="dot done" data-done="${i.id}" aria-label="Tamamlandı: ${esc(i.title)}"></button>`
     : i.kind === 'med' && i.time
       ? `<button class="dot done" data-take="${i.id}:${esc(i.time)}" aria-label="Qəbul etdim: ${esc(i.title)}"></button>`
       : `<span class="dot k-${i.kind}" aria-hidden="true"></span>`;
   const pill = i.flag ? `<span class="pill ${i.flag}">${FLAG[i.flag]}</span>` : '';
-  return `<div class="trow">${dot}<button class="tbody" data-go="${i.go}"><span class="tt">${i.time ? `<b class="num">${esc(i.time)}</b> ` : ''}${esc(i.title)}</span><span class="ts">${esc(i.sub)}</span></button>${pill}</div>`;
+  return `<div class="trow${big ? ' nextup' : ''}">${dot}<button class="tbody" data-go="${i.go}"><span class="tt">${i.time ? `<b class="num">${esc(i.time)}</b> ` : ''}${esc(i.title)}</span><span class="ts">${esc(i.sub)}</span></button>${pill}</div>`;
 }
 
 const MOODS: [Ritual['mood'], string][] = [['good', 'Yaxşı'], ['ok', 'Normal'], ['tired', 'Yorğun']];
@@ -71,12 +71,20 @@ export function handleHomeClick(el: HTMLElement, rerender: () => void): boolean 
   return true;
 }
 
+/** Bakı vaxtı ilə indiki saat, «SS:DD». */
+const nowHm = (): string => new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Baku', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date());
+
 export async function homeView(): Promise<string> {
   const today = bakuToday();
   const dow = new Date(`${today}T12:00:00Z`).getUTCDay();
   const t = await api<Today>('GET', '/today');
+  // Ən yaxın vaxtlı iş böyük göstərilir, qalanı «Sonra» siyahısındadır.
+  const now = nowHm();
+  const next = t.items.find((i) => i.time && i.time >= now && i.flag !== 'late') ?? null;
+  const rest = next ? t.items.filter((i) => i !== next) : t.items;
+  const nextHtml = next ? `<p class="lh first">Növbəti</p><div class="tlist">${row(next, true)}</div>` : '';
   const list = t.items.length
-    ? t.items.map(row).join('')
+    ? (rest.map((i) => row(i)).join('') || '<p class="empty" style="margin:0;padding:8px 0">Başqa iş yoxdur.</p>')
     : '<div class="empty2"><img src="/icons/icon-192.png" width="64" height="64" alt="" decoding="async"><p>Bu gün üçün heç nə yoxdur. İstirahət edə bilərsiniz.</p></div>';
   const sm = t.summary;
   const did = [
@@ -95,6 +103,6 @@ export async function homeView(): Promise<string> {
     : '';
   return `<div class="screen today"><div class="hello dp-${t.period}"><div class="topbar"><button class="iconbtn" data-go="ayarlar" aria-label="Ayarlar" title="Ayarlar">${ICON_GEAR}</button><button class="iconbtn" data-logout="1" aria-label="Çıxış" title="Çıxış">${ICON_LOGOUT}</button></div><p class="date2"><span class="per">${PERIOD[t.period]}</span><b>${esc(fmtDay(today))} ${today.slice(0, 4)}</b><span>${DAYS[dow]}</span></p></div>
     <button class="anote" data-go="${esc(t.note.go)}"><span class="lab">Bayquş deyir</span><span class="atext">${esc(t.note.text)}</span></button>
-    ${morning}${focusStrip}${evening}<p class="lh">Bu gün</p><div class="tlist">${list}</div>
+    ${morning}${focusStrip}${evening}${nextHtml}<p class="lh">${next ? 'Sonra' : 'Bu gün'}</p><div class="tlist">${list}</div>
     ${money}</div>${tabBar('')}`;
 }

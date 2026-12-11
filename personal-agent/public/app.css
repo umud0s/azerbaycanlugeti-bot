@@ -494,3 +494,52 @@ h1, h2, h3, .item .t, .amt, .btn, .tile .v, .card2 h3, .card1 h2, .head2 h1, .he
 .cal .day { background: none; box-shadow: inset 0 0 0 1px var(--line); }
 .opt.best { outline-width: 1px; }
 .bento .tile { background: var(--glass); border: 1px solid var(--line); border-radius: 14px; padding: 14px; box-shadow: none; }
+
+/* ===== Dizayn cilası: mis yalnız vurğu üçündür ===== */
+/* etiketlər, geri düyməsi, saatlar və keçidlər sakit tonda; mis: əsas düymə, aktiv ikon, tamamlanma, vacib rəqəm */
+.back, .lh, .sec, .field label, .agent .lab, .anote .lab, .date2 span, .more, .ext, .quick-label { color: var(--mute); }
+.back { color: var(--ink); font-weight: 600; }
+.lh { font-weight: 600; }
+.tbody .tt b, .item .t b { color: var(--ink); }
+.set > summary::after { border-color: var(--mute); }
+.card2 svg, .mstrip svg, .card1 svg { color: var(--mute); }
+.chart .ln, .chart .dot, .spark path { stroke: var(--mute); }
+.chart .dot { fill: var(--mute); }
+.chip { min-height: 44px; padding: 9px 16px; }
+
+/* Növbəti: gündəki tək iri vurğu */
+.lh.first { margin-top: 18px; }
+.trow.nextup { padding: 18px 0; border-bottom: 1px solid var(--line2); }
+.trow.nextup .tt { font-size: 24px; font-weight: 700; line-height: 1.15; }
+.trow.nextup .tt b { color: var(--cu2); font-size: 28px; display: block; margin-bottom: 2px; }
+.trow.nextup .ts { font-size: 15px; }
+.trow.nextup .dot { width: 28px; height: 28px; }
+
+/* boş vəziyyətlər: yalnız cümlə və bir düymə */
+.empty2 { padding: 32px 12px; gap: 14px; }
+.empty2 p { font-size: 17px; color: var(--mute); }
+.startnote { border: 1px solid var(--line); border-radius: 14px; padding: 18px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; background: var(--glass); }
+.startnote b { font-size: 20px; font-weight: 700; }
+.startnote p { margin: 0; color: var(--mute); font-size: 15px; line-height: 1.45; }
+
+/* Maliyyə: qalıq əsas rəqəmdir, qalanı dəstək */
+.bento .tile.inv { background: none; border: 0; padding: 6px 0 2px; }
+.bento .tile.inv .lab { font-size: var(--tb); }
+.bento .tile .big { font-size: 52px; font-weight: 700; line-height: 1.05; letter-spacing: -.01em; }
+.bento .tile:not(.inv) b { font-size: 20px; font-weight: 600; }
+.bento .tile .lab { color: var(--mute); }
+.bento .tile .ts { font-size: 13px; }
+
+/* Səyahət: gün-gün şaquli xətt */
+.tline { display: flex; flex-direction: column; margin-top: 4px; }
+.tev, .tdh { display: grid; grid-template-columns: 48px 26px 1fr; column-gap: 10px; align-items: stretch; }
+.tev { min-height: 56px; }
+.tdh { padding-top: 10px; }
+.tdh b { font-size: var(--tb); font-weight: 600; color: var(--mute); align-self: center; padding-bottom: 2px; }
+.tm { font-size: 15px; font-weight: 600; color: var(--ink); text-align: right; padding-top: 14px; }
+.tl { position: relative; display: flex; justify-content: center; }
+.tl::before { content: ''; position: absolute; top: 0; bottom: 0; left: 50%; width: 1px; background: var(--line2); }
+.tl .dot { position: relative; margin-top: 12px; flex: none; width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid var(--line2); background: #0c1832; cursor: pointer; }
+.tl .dot.on { background: var(--cu2); border-color: var(--cu2); }
+.tev .tbody { padding: 12px 0; }
+.tev .tbody .tt { font-weight: 600; }

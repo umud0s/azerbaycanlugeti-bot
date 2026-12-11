@@ -60,6 +60,11 @@ describe('app shell', () => {
     const { page } = await newPhone(browser);
     await login(page, srv.url);
     await page.click('.tab[data-go="maliyye"]');
+    await page.waitForSelector('.startnote');
+    expect(await page.textContent('.startnote')).toContain('hesab əlavə edin');
+    srv.db.prepare("INSERT INTO accounts (name, opening_balance_q) VALUES ('Nağd', 250000)").run();
+    await page.click('.tab[data-go=""]');
+    await page.click('.tab[data-go="maliyye"]');
     await page.waitForSelector('.bento');
     expect(await page.$$eval('.bento .tile', (e) => e.length)).toBeGreaterThanOrEqual(3);
     expect(await page.$eval('.tab.on', (e) => e.getAttribute('aria-label'))).toBe('Maliyyə');
