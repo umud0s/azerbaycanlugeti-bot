@@ -543,3 +543,19 @@ h1, h2, h3, .item .t, .amt, .btn, .tile .v, .card2 h3, .card1 h2, .head2 h1, .he
 .tl .dot.on { background: var(--cu2); border-color: var(--cu2); }
 .tev .tbody { padding: 12px 0; }
 .tev .tbody .tt { font-weight: 600; }
+
+/* ===== Ana ekran: dörd canlı kart ===== */
+.hb { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 6px 0 4px; }
+.ht { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-height: 112px; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--glass); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); text-align: left; color: var(--ink); }
+.ht.wide { grid-column: 1 / -1; min-height: 0; }
+.ht:active { opacity: .85; }
+.ht .lab { font-size: 13px; font-weight: 600; color: var(--mute); }
+.ht .v { font-size: 26px; font-weight: 700; line-height: 1.05; overflow-wrap: anywhere; }
+.ht .ts { font-size: 13px; color: var(--mute); font-weight: 500; }
+.ht .spark { width: 100%; height: 28px; }
+.ht .spark path { stroke: var(--mute); }
+.ht .pbar { align-self: stretch; height: 4px; margin-top: auto; border-radius: 4px; background: rgba(255,255,255,.12); overflow: hidden; }
+.ht .pbar i { display: block; height: 100%; background: var(--cu2); }
+.ring { --p: 0; position: relative; width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center; background: conic-gradient(var(--cu2) calc(var(--p) * 1%), rgba(255,255,255,.12) 0); font-size: 13px; font-weight: 700; }
+.ring::before { content: ""; position: absolute; inset: 4px; border-radius: 50%; background: #0c1832; }
+.ring > span { position: relative; }

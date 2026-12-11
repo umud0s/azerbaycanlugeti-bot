@@ -1,12 +1,19 @@
 import { api, errorText } from '../api.js';
-import { esc, toast, ICON_ARROW, ICON_GEAR, ICON_LOGOUT, fmtQ, tabBar } from '../ui.js';
+import { esc, toast, ICON_GEAR, ICON_LOGOUT, fmtQ, tabBar, sparkline } from '../ui.js';
 import { bakuToday, fmtDay } from '../time.js';
 
 const DAYS = ['Bazar', 'Bazar ertəsi', 'Çərşənbə axşamı', 'Çərşənbə', 'Cümə axşamı', 'Cümə', 'Şənbə'];
 
 type Item = { kind: 'task' | 'meeting' | 'med' | 'payment' | 'contact' | 'proposal' | 'trip'; id: number | null; time: string | null; title: string; sub: string; flag: 'late' | 'conflict' | 'due' | null; go: string };
 type Ritual = { focus: string | null; focus_done: boolean; mood: 'good' | 'ok' | 'tired' | null };
+type Tiles = {
+  day: { done: number; total: number };
+  med: { taken: number; total: number; next: string | null } | null;
+  trip: { id: number; place: string; days: number; ongoing: boolean; pack_done: number; pack_total: number } | null;
+  spark: number[] | null;
+};
 type Today = {
+  tiles: Tiles;
   period: 'morning' | 'day' | 'evening';
   ritual: Ritual;
   plan: { daily_spend_q: number; budget: { name: string; pct: number; over: boolean } | null; meds_today: number; weight: number | null };
@@ -71,8 +78,21 @@ export function handleHomeClick(el: HTMLElement, rerender: () => void): boolean 
   return true;
 }
 
+/** Ana ekranın canlı kartları: gün, pul, dərman, səyahət. Hər biri öz bölməsinə keçir. */
+function bento(t: Today): string {
+  const k = t.tiles;
+  const pct = k.day.total ? Math.round((k.day.done / k.day.total) * 100) : 0;
+  const cards: string[] = [];
+  cards.push(`<button class="ht" data-go="tapshiriqlar"><span class="lab">Gün</span><span class="ring" style="--p:${pct}" role="img" aria-label="${k.day.done} iş ${k.day.total} işdən tamamlanıb"><span class="num">${k.day.done}/${k.day.total}</span></span><span class="ts">${k.day.total - k.day.done > 0 ? `${k.day.total - k.day.done} iş qalıb` : k.day.total ? 'Hamısı tamamdır' : 'Bu gün boşdur'}</span></button>`);
+  if (t.money) cards.push(`<button class="ht" data-go="maliyye"><span class="lab">Qalıq</span><b class="v num ${t.money.balance_q < 0 ? 'bad' : ''}">${esc(fmtQ(t.money.balance_q))}</b>${k.spark ? sparkline(k.spark, 100, 30) : ''}<span class="ts${t.money.first_negative ? ' bad' : ''}">${t.money.first_negative ? 'Proqnoz: vəsait çatmaya bilər' : t.plan.daily_spend_q ? `orta xərc ${esc(fmtQ(t.plan.daily_spend_q))}/gün` : '30 günlük proqnoz'}</span></button>`);
+  if (k.med) cards.push(`<button class="ht" data-go="dermanlar"><span class="lab">Dərman</span><b class="v num">${k.med.taken}/${k.med.total}</b><span class="ts">${k.med.next ? (k.med.next < nowHm() ? `${esc(k.med.next)} qəbul edilməyib` : `növbəti ${esc(k.med.next)}`) : 'hamısı qəbul edilib'}</span><span class="pbar"><i style="width:${Math.round((k.med.taken / k.med.total) * 100)}%"></i></span></button>`);
+  if (k.trip) cards.push(`<button class="ht" data-go="seyahet/${k.trip.id}"><span class="lab">${esc(k.trip.place)}</span><b class="v">${k.trip.ongoing ? 'davam edir' : `${k.trip.days} gün`}</b><span class="ts">${k.trip.pack_total ? `əşyalar ${k.trip.pack_done}/${k.trip.pack_total}` : 'əşya siyahısı yoxdur'}</span>${k.trip.pack_total ? `<span class="pbar"><i style="width:${Math.round((k.trip.pack_done / k.trip.pack_total) * 100)}%"></i></span>` : ''}</button>`);
+  if (cards.length % 2) cards[cards.length - 1] = cards[cards.length - 1].replace('class="ht"', 'class="ht wide"');
+  return `<div class="hb">${cards.join('')}</div>`;
+}
+
 /** Bakı vaxtı ilə indiki saat, «SS:DD». */
-const nowHm = (): string => new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Baku', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date());
+function nowHm(): string { return new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Baku', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date()); }
 
 export async function homeView(): Promise<string> {
   const today = bakuToday();
@@ -98,11 +118,7 @@ export async function homeView(): Promise<string> {
   const focusStrip = t.period === 'day' && t.ritual.focus
     ? `<p class="lh">Ən vacib iş</p><div class="ritual"><div class="rq"><div><button class="rfocus${t.ritual.focus_done ? ' done' : ''}" data-rt="focus-toggle"><span class="box"></span><span>${esc(t.ritual.focus)}</span></button></div></div></div>`
     : '';
-  const money = t.money
-    ? `<button class="mstrip" data-go="maliyye"><span><span class="lab">Ümumi qalıq</span><b class="num">${esc(fmtQ(t.money.balance_q))}</b></span><span class="${t.money.first_negative ? 'bad' : ''}"><span class="lab">30 gündən sonra</span><b class="num">${esc(fmtQ(t.money.end_balance_q))}</b></span>${ICON_ARROW}</button>`
-    : '';
   return `<div class="screen today"><div class="hello dp-${t.period}"><div class="topbar"><button class="iconbtn" data-go="ayarlar" aria-label="Ayarlar" title="Ayarlar">${ICON_GEAR}</button><button class="iconbtn" data-logout="1" aria-label="Çıxış" title="Çıxış">${ICON_LOGOUT}</button></div><p class="date2"><span class="per">${PERIOD[t.period]}</span><b>${esc(fmtDay(today))} ${today.slice(0, 4)}</b><span>${DAYS[dow]}</span></p></div>
     <button class="anote" data-go="${esc(t.note.go)}"><span class="lab">Bayquş deyir</span><span class="atext">${esc(t.note.text)}</span></button>
-    ${morning}${focusStrip}${evening}${nextHtml}<p class="lh">${next ? 'Sonra' : 'Bu gün'}</p><div class="tlist">${list}</div>
-    ${money}</div>${tabBar('')}`;
+    ${bento(t)}${morning}${focusStrip}${evening}${nextHtml}<p class="lh">${next ? 'Sonra' : 'Bu gün'}</p><div class="tlist">${list}</div></div>${tabBar('')}`;
 }

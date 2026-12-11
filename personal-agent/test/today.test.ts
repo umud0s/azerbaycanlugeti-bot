@@ -36,6 +36,19 @@ describe('/api/today', () => {
     expect(r.items.filter((i: { flag: string }) => i.flag === 'conflict')).toHaveLength(2);
     expect(r.note.go).toBe('gorushler');
   });
+  it('canlı kartlar: gün irəliləyişi, dərman, yaxın səyahət', async () => {
+    const { db, call } = await setup();
+    db.prepare("INSERT INTO tasks (title, due_at) VALUES ('A','2026-12-07T12:00:00Z'),('B','2026-12-07T13:00:00Z')").run();
+    db.prepare("INSERT INTO tasks (title, due_at, status, updated_at) VALUES ('C','2026-12-07T10:00:00Z','done','2026-12-07T07:00:00Z')").run();
+    db.prepare("INSERT INTO medications (name, times, created_at) VALUES ('Vitamin D','08:30, 20:00','2026-01-01T00:00:00Z')").run();
+    db.prepare("INSERT INTO trips (place, start_date, end_date, status) VALUES ('İstanbul','2026-12-16','2026-12-20','planned')").run();
+    db.prepare("INSERT INTO trip_items (trip_id, kind, title, done) VALUES (1,'pack','Pasport',1),(1,'pack','Adapter',0)").run();
+    const k = (await call('GET', '/api/today')).json().tiles;
+    expect(k.day).toEqual({ done: 1, total: 5 }); // 1 bitmiş + 2 tapşırıq + 2 dərman vaxtı
+    expect(k.med).toMatchObject({ taken: 0, total: 2 });
+    expect(k.trip).toMatchObject({ place: 'İstanbul', days: 9, pack_done: 1, pack_total: 2, ongoing: false });
+    expect(k.spark).toBeNull();
+  });
   it('yaxın ödəniş «due» işarəsi alır', async () => {
     const { db, call } = await setup();
     db.prepare("INSERT INTO bills (service, amount_q, due_date) VALUES ('İşıq', 4500, '2026-12-08')").run();

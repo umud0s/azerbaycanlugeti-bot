@@ -123,9 +123,29 @@ export function buildToday(db: Db, now: Date) {
     weight: lastWeight?.value ?? null,
   };
 
+  // Ana ekranın dörd canlı kartı
+  const slots = slotsFor(db, today);
+  const nowHm = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Baku', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(now);
+  const left = slots.filter((s) => !s.taken);
+  const nextSlot = left.find((s) => s.time >= nowHm) ?? left[0] ?? null;
+  const medTaken = slots.length - left.length;
+  const open = items.filter((i) => i.kind !== 'trip').length;
+  const done = summary.tasks_done + summary.meetings_held + medTaken;
+  const tripRow = trips
+    .map((tr) => ({ tr, n: diffDays(today, tr.start_date) }))
+    .filter(({ tr, n }) => n > 0 || today <= (tr.end_date ?? tr.start_date))
+    .sort((a, b) => a.n - b.n)[0];
+  const tiles = {
+    day: { done, total: done + open },
+    med: slots.length ? { taken: medTaken, total: slots.length, next: nextSlot?.time ?? null } : null,
+    trip: tripRow ? { id: tripRow.tr.id, place: tripRow.tr.place, days: Math.max(0, tripRow.n), ongoing: tripRow.n <= 0, pack_done: tripRow.tr.pd, pack_total: tripRow.tr.pt } : null,
+    spark: hasAccounts ? panel.forecast.points : null,
+  };
+
   return {
     today,
     period,
+    tiles,
     ritual: getRitual(db, today),
     plan,
     tomorrow: { items: tomorrow.slice(0, 5), total: tomorrow.length, carry },

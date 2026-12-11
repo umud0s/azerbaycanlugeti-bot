@@ -56,8 +56,8 @@ describe('full pass', () => {
 
     // Ana səhifə real vəziyyəti göstərir
     await toHome(page);
-    await page.waitForSelector('.mstrip');
-    expect((await page.$eval('.mstrip', (e) => e.textContent ?? '')).replace(/\u00a0/g, ' ')).toContain('2 143'); // 2180 − 37
+    await page.waitForSelector('.hb .ht');
+    expect((await page.$eval('.hb', (e) => e.textContent ?? '')).replace(/\u00a0/g, ' ')).toContain('2 143'); // 2180 − 37
     await page.click('.tab[data-go="sexsi"]');
     await page.waitForSelector('.card2');
     expect(await page.$$eval('.card2 .sub', (e) => e.map((x) => x.textContent ?? '').join(' '))).toContain('1 film');
