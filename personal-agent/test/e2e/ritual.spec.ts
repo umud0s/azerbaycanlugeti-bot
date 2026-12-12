@@ -171,7 +171,7 @@ describe('təkliflər', () => {
     await page.waitForSelector('.item');
     expect(await page.textContent('.item .m')).toContain('Bu müştəriyə əvvəl: 900');
     await page.click('.item');
-    await page.click('[data-sheet-extra="2"]');
+    await page.click('[data-sheet-extra="4"]');
     await page.selectOption('#f_0', 'budget');
     await page.click('[data-sheet-save]');
     await page.waitForFunction(() => !document.querySelector('.item'));

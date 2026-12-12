@@ -1,5 +1,6 @@
 import type { Db } from '../db/index.js';
 import { bakuDay, addDays } from '../money/dates.js';
+import { salesWeek, salesLines, type SalesWeek } from '../work/sales.js';
 import { formatAmount } from '../money/amount.js';
 
 const MONTHS = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avqust', 'sentyabr', 'oktyabr', 'noyabr', 'dekabr'];
@@ -12,6 +13,7 @@ export type Weekly = {
   meetings_held: number;
   income_q: number; expense_q: number; prev_expense_q: number;
   weight: { last: number; change: number | null } | null;
+  sales: SalesWeek;
 };
 
 /** Son 7 gün (bu gün daxil) və ondan əvvəlki 7 gün. */
@@ -37,7 +39,7 @@ export function weeklyReview(db: Db, now: Date): Weekly {
     tasks_done: done.filter((d) => within(d, from, to)).length, prev_tasks_done: done.filter((d) => within(d, pFrom, pTo)).length,
     meetings_held: upd('meetings', 'held').filter((d) => within(d, from, to)).length,
     income_q: sum('income', from, to), expense_q: sum('expense', from, to), prev_expense_q: sum('expense', pFrom, pTo),
-    weight,
+    weight, sales: salesWeek(db, now),
   };
 }
 
@@ -58,6 +60,7 @@ export function weeklyText(w: Weekly): string {
     const ch = w.weight.change;
     lines.push(`• Çəki: ${kg(w.weight.last)}${ch === null ? '' : ch === 0 ? ' (dəyişməyib)' : ` (${ch > 0 ? '+' : '−'}${kg(Math.abs(ch))})`}`);
   }
-  const quiet = !w.tasks_done && !w.meetings_held && !w.expense_q && !w.income_q && !w.weight;
+  lines.push(...salesLines(w.sales));
+  const quiet = !w.sales.sent && !w.sales.won && !w.sales.quiet.length && !w.tasks_done && !w.meetings_held && !w.expense_q && !w.income_q && !w.weight;
   return quiet ? `${lines[0]}\nBu həftə qeyd olunan heç nə yoxdur. Yeni həftəyə təmiz başlayırsınız.` : lines.join('\n');
 }

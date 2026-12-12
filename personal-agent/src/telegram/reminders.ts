@@ -2,6 +2,7 @@ import type { Db } from '../db/index.js';
 import { addDays, bakuDay } from '../money/dates.js';
 import { formatAmount } from '../money/amount.js';
 import { bakuToIso } from '../work/recurrence.js';
+import { quietDays, lastStep, followUpDraft, STALE_DAYS } from '../work/sales.js';
 import { categoryLabel, payTypeLabel } from '../debts.js';
 
 /** `url`: bildirişə toxunanda açılacaq ünvan; `med`: bildirişdən birbaşa «Qəbul etdim» demək üçün. */
@@ -113,10 +114,53 @@ export function dueReminders(db: Db, nowDate: Date): Reminder[] {
       if (since >= c.remind_days) out.push({ key: `contact:${c.id}:${base}`, text: `${c.name} ilə ${since} gündür əlaqə yoxdur.\nBir mesaj yazmaq və ya zəng etmək vaxtıdır.` });
     }
   }
+  if (Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Baku', hour: '2-digit', hourCycle: 'h23' }).format(nowDate)) >= 10) salesReminders(db, today, out);
+  tripReminders(db, today, now, out);
   const sent = db.prepare('SELECT 1 FROM sent_notifications WHERE key = ?');
   return out.filter((r) => !sent.get(r.key));
 }
 
 export function markSent(db: Db, key: string): void {
   db.prepare('INSERT OR IGNORE INTO sent_notifications(key) VALUES(?)').run(key);
+}
+
+/** Cavab gözləyən təklif: sakitlik 3 gün və 7 gün olanda, cavab günü gələndə — hazır mesaj mətni ilə. */
+function salesReminders(db: Db, today: string, out: Reminder[]): void {
+  const rows = db.prepare(
+    `SELECT p.id, p.title, p.sent_at, p.followed_at, p.created_at, p.decision_date, c.name AS who
+     FROM proposals p LEFT JOIN contacts c ON c.id = p.contact_id WHERE p.status IN ('sent','talk')`,
+  ).all() as { id: number; title: string; sent_at: string | null; followed_at: string | null; created_at: string; decision_date: string | null; who: string | null }[];
+  for (const p of rows) {
+    const q = quietDays(p, today);
+    const base = lastStep(p);
+    const who = p.who ? `${p.who} · ` : '';
+    if (p.decision_date && p.decision_date <= today && today <= addDays(p.decision_date, 2)) {
+      out.push({ key: `propdec:${p.id}:${p.decision_date}`, url: '/#teklifler', text: `Cavab günü: ${who}${p.title}\nBu gün müştəriyə yazmaq vaxtıdır.\n\n${followUpDraft(p.who, p.title, q)}` });
+      continue;
+    }
+    const step = q >= 7 ? 7 : q >= STALE_DAYS ? STALE_DAYS : 0;
+    if (step) out.push({ key: `propq:${p.id}:${base}:${step}`, url: '/#teklifler', text: `${q} gündür cavab yoxdur: ${who}${p.title}\nMüştəri soyumasın deyə yazın. Hazır mətn:\n\n${followUpDraft(p.who, p.title, q)}` });
+  }
+}
+
+/** Səyahət: 3 gün qalmış hazır olmayan əşyalar, ərəfə günü və yola çıxış səhəri, vaxtı olan plan bəndindən 1 saat əvvəl. */
+function tripReminders(db: Db, today: string, now: number, out: Reminder[]): void {
+  const trips = db.prepare("SELECT id, place, start_date FROM trips WHERE start_date IS NOT NULL AND status != 'done'").all() as { id: number; place: string; start_date: string }[];
+  const hour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Baku', hour: '2-digit', hourCycle: 'h23' }).format(new Date(now)));
+  for (const t of trips) {
+    const left = Math.round((Date.parse(`${t.start_date}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000);
+    const url = `/#seyahet/${t.id}`;
+    const todo = (db.prepare("SELECT title FROM trip_items WHERE trip_id = ? AND kind = 'pack' AND done = 0 ORDER BY id").all(t.id) as { title: string }[]).map((x) => x.title);
+    const list = todo.length ? `\nHazır deyil: ${todo.slice(0, 6).join(', ')}${todo.length > 6 ? ` və daha ${todo.length - 6}` : ''}` : '';
+    if (left === 3 && hour >= 10 && todo.length) out.push({ key: `trip3:${t.id}:${t.start_date}`, url, text: `${t.place} səyahətinə 3 gün qalıb.${list}` });
+    if (left === 1 && hour >= 18) out.push({ key: `trip1:${t.id}:${t.start_date}`, url, text: `Sabah yola çıxırsınız: ${t.place}.${todo.length ? list : '\nÇanta hazırdır.'}\nSənədləri və şarj cihazlarını son dəfə yoxlayın.` });
+    if (left === 0 && hour >= 7 && hour < 14) out.push({ key: `trip0:${t.id}:${t.start_date}`, url, text: `Bu gün səyahət günüdür: ${t.place}. Yaxşı yol!${list}` });
+    if (left >= -30 && left <= 30) {
+      const plan = db.prepare("SELECT id, title, day, time FROM trip_items WHERE trip_id = ? AND kind = 'plan' AND done = 0 AND day = ? AND time IS NOT NULL").all(t.id, today) as { id: number; title: string; day: string; time: string }[];
+      for (const it of plan) {
+        const at = Date.parse(bakuToIso(it.day, it.time));
+        if (!Number.isNaN(at) && now >= at - 60 * MIN && now <= at + 30 * MIN) out.push({ key: `tripitem:${it.id}:${it.day}:${it.time}`, url, text: `${t.place}: ${it.title}\nSaat ${it.time} · ${leftText(at - now)}` });
+      }
+    }
+  }
 }

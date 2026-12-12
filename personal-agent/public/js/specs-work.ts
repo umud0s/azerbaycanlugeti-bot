@@ -4,7 +4,7 @@ import { formatAmount } from '../../src/money/amount.js';
 import { bakuDay, periodRange } from '../../src/money/dates.js';
 import { fmtDateTime, fmtDay, bakuToday } from './time.js';
 import { crudForm, withBlank, pillFor, sum } from './specs-common.js';
-import { toast } from './ui.js';
+import { toast, openInfo } from './ui.js';
 import type { Spec, Field, Opt } from './types.js';
 import { TRIP_FIELDS, TRIP_STATUS, countdown } from './trip-fields.js';
 
@@ -192,11 +192,12 @@ export const workSpecs: Spec[] = [
       meta: [
         p.contact_name && `Müştəri: ${p.contact_name}`,
         p.status === 'lost' && p.lost_reason && `Səbəb: ${LOST_REASON[p.lost_reason]}`,
+        (p.status === 'sent' || p.status === 'talk') && p.quiet_days >= 3 && `${p.quiet_days} gündür sakitlik`,
         (p.status === 'sent' || p.status === 'talk') && p.decision_date && `Cavab günü: ${fmtDay(p.decision_date)}`,
         p.last_price_q && p.status !== 'won' ? `Bu müştəriyə əvvəl: ${formatAmount(p.last_price_q)}` : null,
       ].filter(Boolean).join(' · ') || 'Cavab günü qoyulmayıb',
       amount: formatAmount(p.amount_q),
-      pill: p.overdue ? (['Cavab gecikir', 'late'] as const) : PROP_PILL[p.status],
+      pill: p.overdue ? (['Cavab gecikir', 'late'] as const) : (p.quiet_days >= 3 && (p.status === 'sent' || p.status === 'talk')) ? (['Yazmaq vaxtı', 'late'] as const) : PROP_PILL[p.status],
     })),
     form: crudForm('/proposals', [
       { key: 'title', label: 'Təklif', kind: 'text', required: true, placeholder: 'Sayt hazırlanması' },
@@ -210,6 +211,14 @@ export const workSpecs: Spec[] = [
       label: 'Yenidən aç', fields: [],
       run: async () => { await api('PATCH', `/proposals/${p.id}`, { status: 'sent' }); },
     }] : [
+      {
+        label: 'Mesaj mətni', fields: [],
+        run: async () => {
+          try { await navigator.clipboard.writeText(p.draft); toast('Mətn köçürüldü'); } catch { /* köçürmək mümkün olmadı */ }
+          openInfo(p.title, [{ h: 'Müştəriyə yazın', lines: [p.draft] }]);
+        },
+      },
+      { label: 'Yazdım', fields: [], run: async () => { await api('PATCH', `/proposals/${p.id}`, { followed_at: bakuToday() }); toast('Qeyd olundu, sayğac sıfırlandı'); } },
       ...(p.status === 'sent' ? [{ label: 'Danışıqdadır', fields: [], run: async () => { await api('PATCH', `/proposals/${p.id}`, { status: 'talk' }); } }] : []),
       { label: 'Qazanıldı', fields: [], run: async () => { await api('PATCH', `/proposals/${p.id}`, { status: 'won' }); } },
       {

@@ -1,3 +1,4 @@
+import { quietDays, followUpDraft } from '../work/sales.js';
 import { z } from 'zod';
 import type { FastifyInstance } from 'fastify';
 import type { Db } from '../db/index.js';
@@ -73,7 +74,7 @@ const makeSpecs = (db: Db, now: () => Date): ResourceSpec[] => [
     create: z.object({
       title: reqText(), contact_id: refId, amount_q: moneyQ,
       status: z.enum(['sent', 'talk', 'won', 'lost']).optional(),
-      sent_at: dateText.nullish(), decision_date: dateText.nullish(),
+      sent_at: dateText.nullish(), decision_date: dateText.nullish(), followed_at: dateText.nullish(),
       lost_reason: z.enum(['budget', 'timing', 'silence', 'fit', 'other']).nullish(), note: optText,
     }),
     /** Yeni təklifin göndərilmə tarixi bu gündür; bağlananda bağlanma tarixi yazılır, açılanda silinir. */
@@ -104,6 +105,8 @@ const makeSpecs = (db: Db, now: () => Date): ResourceSpec[] => [
       return {
         ...p, contact_name: c?.name ?? null, weighted_q: open ? weighted(p.status as string, p.amount_q as number) : 0,
         days_to_decision, overdue: days_to_decision !== null && days_to_decision < 0, last_price_q,
+        quiet_days: open ? quietDays(p as never, today) : 0,
+        draft: open ? followUpDraft(c?.name ?? null, p.title as string, quietDays(p as never, today)) : null,
       };
     },
   },
