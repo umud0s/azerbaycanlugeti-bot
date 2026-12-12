@@ -141,4 +141,14 @@ describe('məcburi yenilənmə', () => {
     expect(errors).toEqual([]);
     await page.close();
   });
+  it('keşdən açılan köhnə səhifə (HTML-dəki versiya fərqlidir) dərhal yenilənmə istəyir', async () => {
+    const { page } = await newPhone(browser);
+    await page.route('**/', async (r) => {
+      const resp = await r.fetch();
+      await r.fulfill({ response: resp, body: (await resp.text()).replace(/(name="app-version" content=")[^"]+/, '$1kohne-versiya') });
+    });
+    await page.goto(srv.url);
+    await page.waitForSelector('#updwall #upd-go', { timeout: 10000 });
+    await page.close();
+  });
 });

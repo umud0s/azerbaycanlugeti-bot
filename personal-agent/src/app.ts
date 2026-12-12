@@ -50,6 +50,14 @@ export function buildApp(deps: Deps): FastifyInstance {
   const version = webVersion(deps.config.publicDir);
   app.get('/api/health', async () => ({ ok: true, version }));
   if (fs.existsSync(deps.config.publicDir)) {
+    // Ana səhifə həmişə təzə gəlir və öz versiyasını daşıyır: köhnə keşdən açılan səhifə serverdəki versiya ilə fərqini bilir.
+    const indexFile = `${deps.config.publicDir}/index.html`;
+    const sendIndex = async (_req: unknown, reply: import('fastify').FastifyReply) => {
+      const html = fs.readFileSync(indexFile, 'utf8').replace('</head>', `<meta name="app-version" content="${version}">\n</head>`);
+      return reply.header('cache-control', 'no-store').type('text/html; charset=utf-8').send(html);
+    };
+    app.get('/', sendIndex);
+    app.get('/index.html', sendIndex);
     app.register(fastifyStatic, { root: deps.config.publicDir });
   }
   return app;

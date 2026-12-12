@@ -1,5 +1,8 @@
 /* Serverdə yeni versiya çıxanda açıq qalmış tətbiq köhnəlir: ekranı bağlayıb «Yenilə» düyməsi göstəririk. */
-let loaded = '';
+import { toast } from './ui.js';
+
+/** Səhifə yüklənəndə server tərəfindən HTML-ə yazılmış versiya: keşdən açılan köhnə səhifə burada fərqlənir. */
+let loaded = document.querySelector<HTMLMetaElement>('meta[name="app-version"]')?.content ?? '';
 let shown = false;
 
 async function serverVersion(): Promise<string> {
@@ -25,8 +28,18 @@ function showUpdate(): void {
 async function check(): Promise<void> {
   const v = await serverVersion();
   if (!v) return;
-  if (!loaded) { loaded = v; return; }
-  if (v !== loaded) showUpdate();
+  if (!loaded) loaded = v;
+  if (v !== loaded) { showUpdate(); return; }
+  announce(v);
+}
+
+/** Tətbiq bağlı ikən yenilənibsə, növbəti açılışda bir dəfə sakit xəbər verir. */
+function announce(v: string): void {
+  try {
+    const seen = localStorage.getItem('bq_version');
+    localStorage.setItem('bq_version', v);
+    if (seen && seen !== v) toast('Bayquş yeniləndi, yeni versiya aktivdir');
+  } catch { /* yaddaş əlçatmazdırsa xəbər verilmir */ }
 }
 
 export function watchUpdates(): void {
@@ -34,4 +47,5 @@ export function watchUpdates(): void {
   setInterval(() => void check(), 60_000);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') void check(); });
   window.addEventListener('focus', () => void check());
+  window.addEventListener('pageshow', () => void check());
 }
