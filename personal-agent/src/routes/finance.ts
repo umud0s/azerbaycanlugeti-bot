@@ -35,7 +35,7 @@ export function registerFinance(app: FastifyInstance, db: Db, now: () => Date = 
 
   // ---- hesablar ----
   registerCrud(app, db, {
-    path: 'accounts', table: 'accounts', searchFields: ['name'], orderBy: 'id',
+    path: 'accounts', table: 'accounts', searchFields: ['name'], orderBy: 'id DESC',
     create: z.object({
       name: reqText(), kind: z.enum(['cash', 'card', 'savings', 'credit']).optional(), opening_balance_q: signedQ.optional(),
     }),
@@ -61,7 +61,7 @@ export function registerFinance(app: FastifyInstance, db: Db, now: () => Date = 
   app.get('/api/transactions', async (req) => {
     const q = req.query as { month?: string; category?: string; account?: string; kind?: string; project?: string };
     let rows = all(
-      `SELECT t.*, c.name AS category_name, p.name AS project_name, k.name AS contact_name FROM transactions t LEFT JOIN categories c ON c.id = t.category_id LEFT JOIN projects p ON p.id = t.project_id LEFT JOIN contacts k ON k.id = t.contact_id ORDER BY t.at DESC, t.id DESC`,
+      `SELECT t.*, c.name AS category_name, p.name AS project_name, k.name AS contact_name FROM transactions t LEFT JOIN categories c ON c.id = t.category_id LEFT JOIN projects p ON p.id = t.project_id LEFT JOIN contacts k ON k.id = t.contact_id ORDER BY t.id DESC`,
     );
     if (q.month) rows = rows.filter((r) => bakuMonth(r.at as string) === q.month);
     if (q.category) rows = rows.filter((r) => String(r.category_id) === q.category);
@@ -126,7 +126,7 @@ export function registerFinance(app: FastifyInstance, db: Db, now: () => Date = 
 
   // ---- borclar ----
   registerCrud(app, db, {
-    path: 'debts', table: 'debts', searchFields: ['person', 'plan_note'], orderBy: 'due_date IS NULL, due_date, id',
+    path: 'debts', table: 'debts', searchFields: ['person', 'plan_note'], orderBy: 'id DESC',
     create: z.object({
       person: reqText(), direction: z.enum(['i_owe', 'owed_to_me']), principal_q: moneyQ.nullish(),
       category: z.enum(DEBT_CATEGORIES).optional(), pay_type: z.enum(PAY_TYPES).optional(),
@@ -202,7 +202,7 @@ export function registerFinance(app: FastifyInstance, db: Db, now: () => Date = 
 
   // ---- kommunal ----
   registerCrud(app, db, {
-    path: 'bills', table: 'bills', searchFields: ['service'], orderBy: 'due_date IS NULL, due_date, id',
+    path: 'bills', table: 'bills', searchFields: ['service'], orderBy: 'id DESC',
     create: z.object({
       service: reqText(), amount_q: moneyQ, due_date: day,
       status: z.enum(['waiting', 'paid', 'late']).optional(), meter_reading: text().nullish(),
@@ -228,7 +228,7 @@ export function registerFinance(app: FastifyInstance, db: Db, now: () => Date = 
 
   // ---- daimi ödənişlər ----
   registerCrud(app, db, {
-    path: 'recurring', table: 'recurring', searchFields: ['name'], orderBy: 'day_of_month, id',
+    path: 'recurring', table: 'recurring', searchFields: ['name'], orderBy: 'id DESC',
     create: z.object({
       name: reqText(), amount_q: moneyQ, day_of_month: z.number().int().min(1).max(31),
       account_id: id.nullish(), category_id: id.nullish(), ends_on: day.nullish(),
@@ -284,7 +284,7 @@ export function registerFinance(app: FastifyInstance, db: Db, now: () => Date = 
 
   // ---- yığım ----
   registerCrud(app, db, {
-    path: 'savings-goals', table: 'savings_goals', searchFields: ['name'], orderBy: 'id',
+    path: 'savings-goals', table: 'savings_goals', searchFields: ['name'], orderBy: 'id DESC',
     create: z.object({
       name: reqText(), target_q: moneyQ, saved_q: z.number().int().min(0).max(1_000_000_000_000).optional(),
       due_date: day.nullish(), monthly_q: moneyQ.nullish(),

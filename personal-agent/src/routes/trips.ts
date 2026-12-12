@@ -40,7 +40,7 @@ export function registerTrips(app: FastifyInstance, db: Db, now: () => Date = ()
   };
 
   registerCrud(app, db, {
-    path: 'trips', table: 'trips', searchFields: ['place', 'note'], orderBy: 'start_date IS NULL, start_date, id DESC',
+    path: 'trips', table: 'trips', searchFields: ['place', 'note'], orderBy: 'id DESC',
     create: z.object({
       place: reqText(), dates_text: text().nullish(), budget_q: moneyQ.nullish(),
       status: z.enum(['idea', 'planned', 'booked', 'done']).optional(), progress: z.number().int().min(0).max(100).optional(),

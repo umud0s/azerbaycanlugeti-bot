@@ -18,7 +18,7 @@ const repeatEnum = z.enum(['daily', 'weekly', 'monthly']);
 
 const makeSpecs = (db: Db, now: () => Date): ResourceSpec[] => [
   {
-    path: 'tasks', table: 'tasks', searchFields: ['title', 'assignee', 'form'], orderBy: "due_at IS NULL, due_at, id",
+    path: 'tasks', table: 'tasks', searchFields: ['title', 'assignee', 'form'], orderBy: 'id DESC',
     create: z.object({
       title: reqText(), due_at: optText, assignee: optText, form: optText,
       status: z.enum(['planned', 'doing', 'waiting', 'done', 'late']).optional(),
@@ -37,7 +37,7 @@ const makeSpecs = (db: Db, now: () => Date): ResourceSpec[] => [
     },
   },
   {
-    path: 'meetings', table: 'meetings', searchFields: ['topic', 'with_whom', 'place', 'result'], orderBy: 'at IS NULL, at DESC, id',
+    path: 'meetings', table: 'meetings', searchFields: ['topic', 'with_whom', 'place', 'result'], orderBy: 'id DESC',
     create: z.object({
       topic: reqText(), at: optText, with_whom: optText, place: optText,
       status: z.enum(['planned', 'held', 'cancelled']).optional(), result: optText,
@@ -51,7 +51,7 @@ const makeSpecs = (db: Db, now: () => Date): ResourceSpec[] => [
     },
   },
   {
-    path: 'contacts', table: 'contacts', searchFields: ['name', 'phone', 'company', 'note'], orderBy: 'name COLLATE NOCASE',
+    path: 'contacts', table: 'contacts', searchFields: ['name', 'phone', 'company', 'note'], orderBy: 'id DESC',
     create: z.object({
       name: reqText(), phone: optText, company: optText, note: optText,
       last_contact: dateText.nullish(), remind_days: z.number().int().min(0).max(365).optional(),
@@ -70,7 +70,7 @@ const makeSpecs = (db: Db, now: () => Date): ResourceSpec[] => [
     },
   },
   {
-    path: 'proposals', table: 'proposals', searchFields: ['title', 'note'], orderBy: "status IN ('won','lost'), decision_date IS NULL, decision_date, id DESC",
+    path: 'proposals', table: 'proposals', searchFields: ['title', 'note'], orderBy: 'id DESC',
     create: z.object({
       title: reqText(), contact_id: refId, amount_q: moneyQ,
       status: z.enum(['sent', 'talk', 'won', 'lost']).optional(),
@@ -127,7 +127,7 @@ const makeSpecs = (db: Db, now: () => Date): ResourceSpec[] => [
     beforeDelete: (id) => { db.prepare('UPDATE transactions SET project_id = NULL WHERE project_id = ?').run(id); return null; },
   },
   {
-    path: 'medications', table: 'medications', searchFields: ['name', 'dose'], orderBy: 'active DESC, name',
+    path: 'medications', table: 'medications', searchFields: ['name', 'dose'], orderBy: 'active DESC, id DESC',
     create: z.object({
       name: reqText(), dose: optText, times: z.string().trim().min(1).max(100),
       start_date: dateText.nullish(), end_date: dateText.nullish(), active: z.number().int().min(0).max(1).optional(),
@@ -144,7 +144,7 @@ const makeSpecs = (db: Db, now: () => Date): ResourceSpec[] => [
     },
   },
   {
-    path: 'health-metrics', table: 'health_metrics', searchFields: ['kind'], orderBy: 'at DESC, id DESC',
+    path: 'health-metrics', table: 'health_metrics', searchFields: ['kind'], orderBy: 'id DESC',
     create: z.object({ kind: z.enum(['weight', 'pulse']), value: z.number().positive(), at: isoText }),
     prepare: (data, existing) => {
       const kind = (data.kind ?? existing?.kind) as string;
@@ -155,7 +155,7 @@ const makeSpecs = (db: Db, now: () => Date): ResourceSpec[] => [
     },
   },
   {
-    path: 'health-entries', table: 'health_entries', searchFields: ['title', 'kind'], orderBy: 'at IS NULL, at, id',
+    path: 'health-entries', table: 'health_entries', searchFields: ['title', 'kind'], orderBy: 'id DESC',
     create: z.object({
       title: reqText(), kind: optText, at: optText,
       status: z.enum(['planned', 'done', 'waiting']).optional(), remind_before_min: z.number().int().min(0).max(100000).nullish(),

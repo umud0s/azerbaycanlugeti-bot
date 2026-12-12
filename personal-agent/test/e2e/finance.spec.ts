@@ -64,7 +64,7 @@ describe('finance screens', () => {
     await page.click('[data-sheet-save]');
     await page.waitForFunction(() => [...document.querySelectorAll('.item .amt')].map((e) => e.textContent).includes('250 ₼'));
     const amts = await page.$$eval('.item .amt', (e) => e.map((x) => x.textContent));
-    expect(amts).toEqual(['750 ₼', '250 ₼']);
+    expect(amts).toEqual(['250 ₼', '750 ₼']); // sonuncu əlavə olunan hesab (B) birinci
     await back(page);
     await openLeaf(page, 'hesabatlar');
     expect(await tile(page, 'Gəlir')).toBe('0 ₼');
