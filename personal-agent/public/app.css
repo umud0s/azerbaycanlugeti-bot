@@ -573,3 +573,12 @@ h1, h2, h3, .item .t, .amt, .btn, .tile .v, .card2 h3, .card1 h2, .head2 h1, .he
 .list2 .card2:active { opacity: .7; }
 /* yükləmə linki: rəngli altından xətli link yox, sakit düymə */
 a.btn, a.btn:visited { color: var(--ink); text-decoration: none; }
+
+/* Bölmələr: hər biri ayrıca, nazik çərçivəli oval düymə */
+.list2 { border-top: 0; display: flex; flex-direction: column; gap: 10px; }
+.list2 .card2, .list2 .card2:last-child:nth-child(odd) {
+  padding: 14px 18px; border: 1px solid var(--line); border-radius: 26px; background: var(--glass);
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); min-height: 64px;
+}
+.list2 .card2:active { transform: scale(.985); opacity: 1; background: rgba(255,255,255,.06); }
+.list2 .card2:focus-visible { outline: 2px solid var(--cu1); outline-offset: 2px; }
