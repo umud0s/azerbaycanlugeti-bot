@@ -11,6 +11,7 @@ import { planDebts } from '../finance/debtplan.js';
 import { getSetting } from '../telegram/store.js';
 import { bakuHm, owedNow } from '../telegram/reminders.js';
 import { getRitual } from './extras.js';
+import { quietDays, followUpDraft, STALE_DAYS } from '../work/sales.js';
 
 export type TodayItem = {
   kind: 'task' | 'meeting' | 'med' | 'payment' | 'contact' | 'proposal' | 'trip';
@@ -20,7 +21,13 @@ export type TodayItem = {
   sub: string;
   flag: 'late' | 'conflict' | 'due' | null;
   go: string;
+  /** Bir toxunuşla görülə bilən işlər və müştəriyə göndəriləcək hazır mətn. */
+  acts?: { k: string; label: string }[];
+  draft?: string;
 };
+
+const TASK_ACTS = [{ k: 'tomorrow', label: 'Sabaha' }];
+const CONTACT_ACTS = [{ k: 'draft', label: 'Mesaj mətni' }, { k: 'wrote', label: 'Yazdım' }];
 
 const diffDays = (from: string, to: string) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
 const inDays = (n: number) => (n <= 0 ? 'bu gün' : n === 1 ? 'sabah' : `${n} gün sonra`);
@@ -39,8 +46,8 @@ export function buildToday(db: Db, now: Date) {
   const tasks = db.prepare("SELECT id, title, due_at FROM tasks WHERE due_at IS NOT NULL AND status != 'done' ORDER BY due_at").all() as { id: number; title: string; due_at: string }[];
   for (const t of tasks) {
     const day = bakuDay(t.due_at);
-    if (day === today) items.push({ kind: 'task', id: t.id, time: bakuHm(t.due_at), title: t.title, sub: 'Tapşırıq', flag: null, go: 'tapshiriqlar' });
-    else if (day < today) items.push({ kind: 'task', id: t.id, time: null, title: t.title, sub: `Tapşırıq · ${diffDays(day, today)} gün gecikib`, flag: 'late', go: 'tapshiriqlar' });
+    if (day === today) items.push({ kind: 'task', id: t.id, time: bakuHm(t.due_at), title: t.title, sub: 'Tapşırıq', flag: null, go: 'tapshiriqlar', acts: TASK_ACTS });
+    else if (day < today) items.push({ kind: 'task', id: t.id, time: null, title: t.title, sub: `Tapşırıq · ${diffDays(day, today)} gün gecikib`, flag: 'late', go: 'tapshiriqlar', acts: TASK_ACTS });
   }
 
   for (const s of slotsFor(db, today)) {
@@ -69,12 +76,19 @@ export function buildToday(db: Db, now: Date) {
     .map((c) => ({ c, since: diffDays(c.last_contact ?? bakuDay(c.created_at), today) }))
     .filter((x) => x.since >= x.c.remind_days)
     .sort((a, b) => b.since - a.since).slice(0, 3);
-  for (const { c, since } of stale) items.push({ kind: 'contact', id: c.id, time: null, title: c.name, sub: `Əlaqə · ${since} gündür yazılmayıb`, flag: 'due', go: 'elaqeler' });
+  for (const { c, since } of stale) items.push({ kind: 'contact', id: c.id, time: null, title: c.name, sub: `Əlaqə · ${since} gündür yazılmayıb`, flag: 'due', go: 'elaqeler', acts: CONTACT_ACTS, draft: `Salam, ${c.name.split(' ')[0]}! Çoxdandır danışmamışıq, halınızı soruşmaq istədim. Necəsiniz, işlər necə gedir?` });
 
-  const props = db.prepare("SELECT id, title, decision_date FROM proposals WHERE status IN ('sent','talk') AND decision_date IS NOT NULL AND decision_date <= ? ORDER BY decision_date").all(today) as { id: number; title: string; decision_date: string }[];
-  for (const p of props.slice(0, 3)) {
-    const n = diffDays(p.decision_date, today);
-    items.push({ kind: 'proposal', id: p.id, time: null, title: p.title, sub: n === 0 ? 'Təklif · cavab günü bu gündür, yazın' : `Təklif · cavab ${n} gün gecikib`, flag: n > 0 ? 'late' : 'due', go: 'teklifler' });
+  const props = db.prepare(
+    `SELECT p.id, p.title, p.decision_date, p.sent_at, p.followed_at, p.created_at, c.name AS who
+     FROM proposals p LEFT JOIN contacts c ON c.id = p.contact_id WHERE p.status IN ('sent','talk')`,
+  ).all() as { id: number; title: string; decision_date: string | null; sent_at: string | null; followed_at: string | null; created_at: string; who: string | null }[];
+  const hot = props
+    .map((p) => ({ p, q: quietDays(p, today), n: p.decision_date ? diffDays(p.decision_date, today) : null }))
+    .filter(({ q, n }) => (n !== null && n >= 0) || q >= STALE_DAYS)
+    .sort((a, b) => (b.n ?? -1) - (a.n ?? -1) || b.q - a.q).slice(0, 3);
+  for (const { p, q, n } of hot) {
+    const sub = n !== null && n > 0 ? `Təklif · cavab ${n} gün gecikib` : n === 0 ? 'Təklif · cavab günü bu gündür, yazın' : `Təklif · ${q} gündür cavab yoxdur`;
+    items.push({ kind: 'proposal', id: p.id, time: null, title: p.who ? `${p.who} · ${p.title}` : p.title, sub, flag: n !== null && n > 0 ? 'late' : 'due', go: 'teklifler', acts: CONTACT_ACTS, draft: followUpDraft(p.who, p.title, q) });
   }
 
   const trips = db.prepare("SELECT t.id, t.place, t.start_date, t.end_date, (SELECT COUNT(*) FROM trip_items i WHERE i.trip_id = t.id AND i.kind = 'pack') AS pt, (SELECT COUNT(*) FROM trip_items i WHERE i.trip_id = t.id AND i.kind = 'pack' AND i.done = 1) AS pd FROM trips t WHERE t.start_date IS NOT NULL AND t.status != 'done'").all() as { id: number; place: string; start_date: string; end_date: string | null; pt: number; pd: number }[];

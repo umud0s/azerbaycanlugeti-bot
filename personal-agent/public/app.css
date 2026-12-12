@@ -582,3 +582,12 @@ a.btn, a.btn:visited { color: var(--ink); text-decoration: none; }
 }
 .list2 .card2:active { transform: scale(.985); opacity: 1; background: rgba(255,255,255,.06); }
 .list2 .card2:focus-visible { outline: 2px solid var(--cu1); outline-offset: 2px; }
+
+/* Ana ekran: sətirdəki bir toxunuşluq işlər */
+.tmain { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.tmrow { display: flex; align-items: center; gap: 12px; }
+.trow:has(.acts) { align-items: flex-start; }
+.trow:has(.acts) .dot { margin-top: 10px; }
+.acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.act { min-height: 44px; padding: 0 16px; border-radius: 22px; border: 1px solid var(--line2); background: transparent; color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.act:active { background: rgba(255,255,255,.08); }

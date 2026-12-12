@@ -10,7 +10,7 @@ async function setup() {
   const app = buildApp({ config, db, now: () => new Date('2026-12-07T08:00:00Z') });
   const login = await app.inject({ method: 'POST', url: '/api/login', payload: { password: 'test-parol-123' } });
   const cookie = String(login.headers['set-cookie']).split(';')[0];
-  const call = (method: 'GET' | 'POST', url: string, payload?: unknown) => app.inject({ method, url, payload: payload as never, headers: { cookie } });
+  const call = (method: 'GET' | 'POST' | 'PATCH', url: string, payload?: unknown) => app.inject({ method, url, payload: payload as never, headers: { cookie } });
   return { db, call };
 }
 
@@ -90,5 +90,23 @@ describe('/api/today dövr və xülasə', () => {
     db.prepare("INSERT INTO transactions (account_id, kind, amount_q, at, status) VALUES (1,'expense',1250,'2026-12-07T06:00:00Z','done')").run();
     const s = (await call('GET', '/api/today')).json().summary;
     expect(s).toMatchObject({ tasks_done: 1, spent_q: 1250, spent_n: 1 });
+  });
+  it('soyuyan təklif və əlaqə: hazır mətn və bir toxunuşluq düymələr', async () => {
+    const { db, call } = await setup();
+    db.prepare("INSERT INTO contacts(name, last_contact, remind_days) VALUES ('Leyla Həsənova','2026-11-01',30)").run();
+    db.prepare("INSERT INTO contacts(name) VALUES ('Rəşid Məmmədov')").run();
+    db.prepare("INSERT INTO proposals(title, contact_id, amount_q, sent_at) VALUES ('Sayt', 2, 100000, '2026-12-01')").run();
+    db.prepare("INSERT INTO tasks (title, due_at) VALUES ('Köhnə iş','2026-12-04T12:00:00Z')").run();
+    const r = (await call('GET', '/api/today')).json();
+    const prop = r.items.find((i: { kind: string }) => i.kind === 'proposal');
+    expect(prop.sub).toContain('6 gündür cavab yoxdur');
+    expect(prop.draft).toContain('Salam, Rəşid!');
+    expect(prop.acts.map((a: { k: string }) => a.k)).toEqual(['draft', 'wrote']);
+    const contact = r.items.find((i: { kind: string }) => i.kind === 'contact');
+    expect(contact.draft).toContain('Salam, Leyla!');
+    expect(r.items.find((i: { kind: string }) => i.kind === 'task').acts.map((a: { k: string }) => a.k)).toEqual(['tomorrow']);
+    // «Yazdım» təklifi siyahıdan çıxarır
+    await call('PATCH', '/api/proposals/1', { followed_at: '2026-12-07' });
+    expect((await call('GET', '/api/today')).json().items.some((i: { kind: string }) => i.kind === 'proposal')).toBe(false);
   });
 });

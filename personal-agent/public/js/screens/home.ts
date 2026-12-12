@@ -1,10 +1,12 @@
 import { api, errorText } from '../api.js';
-import { esc, toast, ICON_GEAR, ICON_LOGOUT, fmtQ, tabBar, sparkline } from '../ui.js';
-import { bakuToday, fmtDay } from '../time.js';
+import { esc, toast, openInfo, ICON_GEAR, ICON_LOGOUT, fmtQ, tabBar, sparkline } from '../ui.js';
+import { bakuToday, fmtDay, bakuLocalToIso } from '../time.js';
+
+const addDaysStr = (d: string, n: number): string => new Date(Date.parse(`${d}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 
 const DAYS = ['Bazar', 'Bazar ertəsi', 'Çərşənbə axşamı', 'Çərşənbə', 'Cümə axşamı', 'Cümə', 'Şənbə'];
 
-type Item = { kind: 'task' | 'meeting' | 'med' | 'payment' | 'contact' | 'proposal' | 'trip'; id: number | null; time: string | null; title: string; sub: string; flag: 'late' | 'conflict' | 'due' | null; go: string };
+type Item = { kind: 'task' | 'meeting' | 'med' | 'payment' | 'contact' | 'proposal' | 'trip'; id: number | null; time: string | null; title: string; sub: string; flag: 'late' | 'conflict' | 'due' | null; go: string; acts?: { k: string; label: string }[]; draft?: string };
 type Ritual = { focus: string | null; focus_done: boolean; mood: 'good' | 'ok' | 'tired' | null };
 type Tiles = {
   day: { done: number; total: number };
@@ -30,7 +32,8 @@ function row(i: Item, big = false): string {
       ? `<button class="dot done" data-take="${i.id}:${esc(i.time)}" aria-label="Qəbul etdim: ${esc(i.title)}"></button>`
       : `<span class="dot k-${i.kind}" aria-hidden="true"></span>`;
   const pill = i.flag ? `<span class="pill ${i.flag}">${FLAG[i.flag]}</span>` : '';
-  return `<div class="trow${big ? ' nextup' : ''}">${dot}<button class="tbody" data-go="${i.go}"><span class="tt">${i.time ? `<b class="num">${esc(i.time)}</b> ` : ''}${esc(i.title)}</span><span class="ts">${esc(i.sub)}</span></button>${pill}</div>`;
+  const acts = i.acts?.length ? `<div class="acts">${i.acts.map((a) => `<button class="act" data-hact="${i.kind}:${i.id}:${a.k}"${a.k === 'tomorrow' && i.time ? ` data-time="${esc(i.time)}"` : ''}>${esc(a.label)}</button>`).join('')}</div>` : '';
+  return `<div class="trow${big ? ' nextup' : ''}"${i.draft ? ` data-draft="${esc(i.draft)}"` : ''}>${dot}<div class="tmain"><div class="tmrow"><button class="tbody" data-go="${i.go}"><span class="tt">${i.time ? `<b class="num">${esc(i.time)}</b> ` : ''}${esc(i.title)}</span><span class="ts">${esc(i.sub)}</span></button>${pill}</div>${acts}</div></div>`;
 }
 
 const MOODS: [Ritual['mood'], string][] = [['good', 'Yaxşı'], ['ok', 'Normal'], ['tired', 'Yorğun']];
@@ -93,6 +96,27 @@ function bento(t: Today): string {
 
 /** Bakı vaxtı ilə indiki saat, «SS:DD». */
 function nowHm(): string { return new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Baku', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date()); }
+
+/** «Sabaha», «Yazdım», «Mesaj mətni» kimi bir toxunuşluq işlər. Tanınan düymə idisə true. */
+export function handleActClick(el: HTMLElement, rerender: () => void): boolean {
+  const b = el.closest<HTMLElement>("[data-hact]");
+  if (!b) return false;
+  const [kind, idStr, act] = b.dataset.hact!.split(':');
+  const id = Number(idStr);
+  const fail = (e: unknown) => toast(errorText(e));
+  const today = bakuToday();
+  if (act === 'tomorrow' && kind === 'task') {
+    const tm = addDaysStr(today, 1);
+    void api('PATCH', `/tasks/${id}`, { due_at: bakuLocalToIso(`${tm}T${b.dataset.time || '09:00'}`) }).then(() => { toast('Sabaha keçirildi'); rerender(); }, fail);
+  } else if (act === 'wrote') {
+    const path = kind === 'proposal' ? `/proposals/${id}` : `/contacts/${id}`;
+    void api('PATCH', path, kind === 'proposal' ? { followed_at: today } : { last_contact: today }).then(() => { toast('Qeyd olundu'); rerender(); }, fail);
+  } else if (act === 'draft') {
+    const text = b.closest('.trow')?.getAttribute('data-draft') ?? '';
+    if (text) { void navigator.clipboard?.writeText(text).then(() => toast('Mətn köçürüldü'), () => undefined); openInfo('Mesaj mətni', [{ h: 'Göndərməyə hazırdır', lines: [text] }]); }
+  }
+  return true;
+}
 
 export async function homeView(): Promise<string> {
   const today = bakuToday();
