@@ -340,7 +340,7 @@ export const workSpecs: Spec[] = [
     })),
     form: crudForm('/home-ideas', [
       { key: 'title', label: 'Nə', kind: 'text', required: true },
-      { key: 'room', label: 'Hansı otaq', kind: 'select', options: withBlank(['Mətbəx', 'Qonaq otağı', 'Yataq otağı', 'Vanna', 'Balkon'].map((x) => [x, x] as [string, string])) },
+      { key: 'room', label: 'Hansı otaq', kind: 'select', options: withBlank(['Mətbəx', 'Qonaq otağı', 'Yataq otağı', 'Vanna', 'Dəhliz', 'Balkon'].map((x) => [x, x] as [string, string])) },
       { key: 'est_price_q', label: 'Təxmini qiymət, ₼', kind: 'money' },
       { key: 'priority', label: 'Prioritet', kind: 'select', options: [['high', 'Yüksək'], ['medium', 'Orta'], ['low', 'Aşağı']] },
       { key: 'status', label: 'Status', kind: 'select', options: [['idea', 'Fikir'], ['planned', 'Planlanıb'], ['done', 'Edilib']] },
