@@ -55,8 +55,12 @@ export type Spec = {
   topActions?: ActionDef[];
   /** Verilsə, sətrə toxunanda forma yox, bu ünvanlı ekran açılır (məs. səyahətin detal səhifəsi). */
   rowGo?: (item: any) => string;
+  /** Sətri sağa/sola sürüşdürmək: ad (üzdə görünür), göstərilmə şərti və əməliyyat. */
+  swipe?: { right?: SwipeDef; left?: SwipeDef };
   /** Siyahının yanında «Fayl yüklə» keçidi; cari süzgəcə uyğun ünvan və fayl adı. */
   download?: (chip: string) => { href: string; label: string };
   /** Çiplərdən sonra, siyahıdan əvvəl göstərilən hazır HTML (təqvim şəbəkəsi, qrafik). Mətn escape olunmuş olmalıdır. */
   extra?: (d: any, chip: string) => string;
 };
+
+export type SwipeDef = { label: string; hint?: string; show?: (item: any) => boolean; run: (item: any, d: any) => Promise<void> };

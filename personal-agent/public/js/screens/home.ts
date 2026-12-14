@@ -33,7 +33,9 @@ function row(i: Item, big = false): string {
       : `<span class="dot k-${i.kind}" aria-hidden="true"></span>`;
   const pill = i.flag ? `<span class="pill ${i.flag}">${FLAG[i.flag]}</span>` : '';
   const acts = i.acts?.length ? `<div class="acts">${i.acts.map((a) => `<button class="act" data-hact="${i.kind}:${i.id}:${a.k}"${a.k === 'tomorrow' && i.time ? ` data-time="${esc(i.time)}"` : ''}>${esc(a.label)}</button>`).join('')}</div>` : '';
-  return `<div class="trow${big ? ' nextup' : ''}"${i.draft ? ` data-draft="${esc(i.draft)}"` : ''}>${dot}<div class="tmain"><div class="tmrow"><button class="tbody" data-go="${i.go}"><span class="tt">${i.time ? `<b class="num">${esc(i.time)}</b> ` : ''}${esc(i.title)}</span><span class="ts">${esc(i.sub)}</span></button>${pill}</div>${acts}</div></div>`;
+  const swr = i.kind === 'task' ? ' data-sw-r="Tamam"' : i.kind === 'med' && i.time ? ' data-sw-r="Qəbul"' : '';
+  const swl = i.kind === 'task' ? ' data-sw-l="Sabaha"' : '';
+  return `<div class="trow${big ? ' nextup' : ''}"${swr}${swl}${i.draft ? ` data-draft="${esc(i.draft)}"` : ''}>${dot}<div class="tmain"><div class="tmrow"><button class="tbody" data-go="${i.go}"><span class="tt">${i.time ? `<b class="num">${esc(i.time)}</b> ` : ''}${esc(i.title)}</span><span class="ts">${esc(i.sub)}</span></button>${pill}</div>${acts}</div></div>`;
 }
 
 const MOODS: [Ritual['mood'], string][] = [['good', 'Yaxşı'], ['ok', 'Normal'], ['tired', 'Yorğun']];

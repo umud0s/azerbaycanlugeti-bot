@@ -591,3 +591,14 @@ a.btn, a.btn:visited { color: var(--ink); text-decoration: none; }
 .acts { display: flex; flex-wrap: wrap; gap: 8px; }
 .act { min-height: 44px; padding: 0 16px; border-radius: 22px; border: 1px solid var(--line2); background: transparent; color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
 .act:active { background: rgba(255,255,255,.08); }
+
+/* Jestlər: sürüşdürülən sətirlər */
+[data-sw-r], [data-sw-l] { touch-action: pan-y; position: relative; will-change: transform; }
+.swiping { cursor: grabbing; user-select: none; -webkit-user-select: none; }
+.sw-r, .sw-l { box-shadow: 0 0 0 1px var(--line2); border-radius: 14px; background: var(--glass); }
+.sw-r::before, .sw-l::before { content: attr(data-sw); position: absolute; top: 50%; transform: translateY(-50%); font-size: 14px; font-weight: 700; color: var(--mute); pointer-events: none; }
+.sw-r::before { right: calc(100% + 14px); }
+.sw-l::before { left: calc(100% + 14px); }
+.sw-ok::before { color: var(--cu1); }
+.sw-ok { box-shadow: 0 0 0 1px var(--cu1); }
+.ptr { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 8px); left: 50%; transform: translateX(-50%); z-index: 50; padding: 8px 16px; border-radius: 22px; border: 1px solid var(--line2); background: var(--glass); color: var(--ink); font-size: 14px; font-weight: 600; pointer-events: none; }

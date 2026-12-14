@@ -8,13 +8,14 @@ type State = { spec: Spec; d: any; chip: string; rows: RowView[] };
 let state: State | null = null;
 let rerender: () => void = () => {};
 
-function rowHtml(r: RowView, i: number): string {
+function rowHtml(r: RowView, i: number, spec?: Spec): string {
   const right = [
     r.amount ? `<span class="amt num${r.late ? ' late' : ''}">${esc(r.amount)}</span>` : '',
     r.pill ? `<span class="pill ${r.pill[1]}">${esc(r.pill[0])}</span>` : '',
   ].join('');
   const bar = r.bar ? `<div class="bar${r.bar.over ? ' over' : ''}"><i style="width:${Math.min(100, Math.max(0, r.bar.pct))}%"></i></div>` : '';
-  const attrs = r.item ? ` data-row="${i}" role="button" tabindex="0"` : '';
+  const sw = (k: 'right' | 'left', a: string) => { const d = spec?.swipe?.[k]; return r.item && d && (!d.show || d.show(r.item)) ? ` ${a}="${esc(d.hint ?? d.label)}"` : ''; };
+  const attrs = r.item ? ` data-row="${i}" role="button" tabindex="0"${sw('right', 'data-sw-r')}${sw('left', 'data-sw-l')}` : '';
   if (r.head) return `<div class="dayhead"><span>${esc(r.title)}</span><span class="num">${esc(r.meta)}</span></div>`;
   const thumb = r.thumb ? `<img class="thumb" src="${esc(r.thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer" width="46" height="68">` : '';
   return `<div class="item"${attrs}>${thumb}<div class="l"><div class="t">${esc(r.title)}</div><div class="m num">${esc(r.meta)}</div>${bar}</div><div class="r">${right}</div></div>`;
@@ -69,7 +70,7 @@ export async function leafView(id: string, onChange: () => void): Promise<string
   }
   if (spec.extra) h += `<div class="extra" style="margin-top:12px">${spec.extra(d, chip)}</div>`;
   h += '<div class="rows" style="margin-top:12px">';
-  h += rows.length ? rows.map(rowHtml).join('') : emptyHtml(spec, chip);
+  h += rows.length ? rows.map((r, i) => rowHtml(r, i, spec)).join('') : emptyHtml(spec, chip);
   h += '</div>';
   if (spec.form) h += `<div class="spacer"></div><button class="fab" data-add="1">${ICON_PLUS}${esc(spec.addLabel ?? 'Əlavə et')}</button>`;
   return h + '</div>';
@@ -104,6 +105,16 @@ function openForm(item?: any, preset?: Record<string, string>): void {
       ...(spec.actions ? spec.actions(item, d).map((a) => ({ label: a.label, run: () => { closeSheet(); openAction(a, item); } })) : []),
     ] : undefined,
   });
+}
+
+/** Sətri sürüşdürmə ilə idarə: sağa — əsas əməliyyat, sola — ikinci. */
+export function handleLeafSwipe(row: HTMLElement, dir: 'right' | 'left'): boolean {
+  if (!state) return false;
+  const r = state.rows[Number(row.dataset.row)];
+  const def = state.spec.swipe?.[dir];
+  if (!r?.item || !def || (def.show && !def.show(r.item))) return false;
+  void def.run(r.item, state.d).then(() => done(def.label), (e) => { toast(errorText(e)); rerender(); });
+  return true;
 }
 
 export function handleLeafClick(el: HTMLElement): boolean {

@@ -2,7 +2,7 @@
 import { api } from './api.js';
 import { formatAmount } from '../../src/money/amount.js';
 import { bakuDay, periodRange } from '../../src/money/dates.js';
-import { fmtDateTime, fmtDay, bakuToday } from './time.js';
+import { fmtDateTime, fmtDay, bakuToday, bakuLocalToIso } from './time.js';
 import { crudForm, withBlank, pillFor, sum } from './specs-common.js';
 import { toast, openInfo } from './ui.js';
 import type { Spec, Field, Opt } from './types.js';
@@ -69,6 +69,17 @@ export const workSpecs: Spec[] = [
         meta: [t.due_at ? fmtDateTime(t.due_at) : 'Tarixsiz', t.assignee && `Təyinat: ${t.assignee}`, t.form && `Forma: ${t.form}`, t.repeat && `↻ ${REPEAT_TEXT[t.repeat]}`, nameOf(d.contacts, t.contact_id) && `Müştəri: ${nameOf(d.contacts, t.contact_id)}`, nameOf(d.projects, t.project_id) && `Layihə: ${nameOf(d.projects, t.project_id)}`].filter(Boolean).join(' · '),
         pill: t.status !== 'done' && isLate(t) ? (['Gecikib', 'late'] as const) : pillFor(TASK_STATUS, t.status),
       })),
+    swipe: {
+      right: { label: 'Tamamlandı', hint: 'Tamam', show: (t) => t.status !== 'done', run: async (t) => { await api('PATCH', `/tasks/${t.id}`, { status: 'done' }); } },
+      left: {
+        label: 'Sabaha keçirildi', hint: 'Sabaha', show: (t) => t.status !== 'done',
+        run: async (t) => {
+          const hm = t.due_at ? fmtDateTime(t.due_at).slice(-5) : '09:00';
+          const tm = new Date(Date.parse(`${bakuToday()}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+          await api('PATCH', `/tasks/${t.id}`, { due_at: bakuLocalToIso(`${tm}T${/^\d\d:\d\d$/.test(hm) ? hm : '09:00'}`) });
+        },
+      },
+    },
     form: crudForm('/tasks', taskFields, 'Yeni tapşırıq', 'Tapşırığı düzəlt'),
   },
   {

@@ -3,7 +3,7 @@ import { SECTIONS, SPECS } from './specs.js';
 import { showLogin } from './screens/login.js';
 import { homeView, handleHomeClick, handleActClick } from './screens/home.js';
 import { sectionView } from './screens/section.js';
-import { leafView, handleLeafClick, openAddForm } from './screens/leaf.js';
+import { leafView, handleLeafClick, handleLeafSwipe, openAddForm } from './screens/leaf.js';
 import { settingsView, handleSettingsClick } from './screens/settings.js';
 import { handleMedClick } from './screens/meds.js';
 import { tripView, handleTripClick } from './screens/trip.js';
@@ -12,6 +12,7 @@ import { closeSheet, esc, toast, openQuick } from './ui.js';
 import { play, unlockAudio } from './sound.js';
 import { registerWorker } from './push.js';
 import { watchUpdates } from './update.js';
+import { initGestures } from './gestures.js';
 
 void registerWorker();
 watchUpdates();
@@ -121,3 +122,18 @@ document.addEventListener('click', (e) => {
 
 api('GET', '/me').then(start).catch(() => { /* auth handler shows login */ });
 window.addEventListener('unhandledrejection', (e) => { toast(errorText(e.reason)); });
+
+// Jestlər: sətri sürüşdür (sağa — tamam, sola — sabaha), soldan kənardan geri, yuxarıdan çəkib yenilə.
+initGestures({
+  swipe(row, dir) {
+    if (row.dataset.row !== undefined) return handleLeafSwipe(row, dir);
+    const btn = dir === 'right'
+      ? row.querySelector<HTMLElement>('[data-done], [data-take]')
+      : row.querySelector<HTMLElement>('[data-hact$=":tomorrow"]');
+    if (!btn) return false;
+    btn.click();
+    return true;
+  },
+  back() { document.querySelector<HTMLElement>('.back')?.click(); },
+  refresh() { void render(); },
+});
