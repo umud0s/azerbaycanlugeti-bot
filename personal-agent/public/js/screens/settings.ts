@@ -62,7 +62,7 @@ export async function settingsView(): Promise<string> {
     secHtml = `<div class="panel"><h2>İki mərhələli giriş</h2><p>Maliyyə məlumatlarınız var. Parol ələ keçsə belə, telefonunuzdakı kod olmadan heç kim girə bilməz.</p>
       <div class="btns"><button class="btn main" data-act="sec-start">Qur</button></div></div>`;
   }
-  const me = await api<{ owner: boolean }>('GET', '/me');
+  const me = await api<{ owner: boolean; email?: string }>('GET', '/me');
   let usersHtml = '';
   if (me.owner) {
     const { users } = await api<{ users: UserRow[] }>('GET', '/users');
@@ -73,6 +73,13 @@ export async function settingsView(): Promise<string> {
       <div class="err" id="usr-err" role="alert"></div>
       <div class="btns"><button class="btn main" data-act="usr-add">İstifadəçi əlavə et</button></div></div>`;
   }
+  const accHtml = me.owner ? '' : `<div class="panel"><h2>Hesab</h2><p>${me.email ? `Giriş e-poçtunuz: <b class="num">${esc(me.email)}</b>.` : ''} Məlumatınız yalnız sizə məxsus ayrı yerdə saxlanılır.</p>
+      <div class="field"><label for="acc-cur">Hazırkı parol</label><input id="acc-cur" type="password" autocomplete="current-password"></div>
+      <div class="field"><label for="acc-new">Yeni parol (ən azı 10 simvol)</label><input id="acc-new" type="password" autocomplete="new-password"></div>
+      <div class="err" id="acc-err" role="alert"></div>
+      <div class="btns"><button class="btn main" data-act="acc-pw">Parolu dəyiş</button></div>
+      <div class="btns"><button class="btn alt" data-act="acc-out">Bütün cihazlardan çıx</button></div>
+      <div class="btns"><button class="btn danger" data-act="acc-del">Hesabı və bütün məlumatı sil</button></div></div>`;
   const logHtml = `<div class="panel"><h2>Giriş jurnalı</h2>${si.logins.length ? si.logins.map((l) => `<p style="margin:.5em 0"><b${l.outcome === 'ok' ? '' : ' style="color:#b3261e"'}>${esc(OUTCOME[l.outcome] ?? l.outcome)}</b> · ${esc(fmtDateTime(l.at))}<br><span class="num">${esc(device(l.ua))} · ${esc(l.ip)}</span></p>`).join('') : '<p>Hələ qeyd yoxdur.</p>'}
     <p>Tanımadığınız uğurlu giriş görsəniz, parolu dəyişin.</p></div>`;
   const ps = await pushState();
@@ -128,7 +135,7 @@ export async function settingsView(): Promise<string> {
   return `<div class="screen settings"><div class="top"><button class="back" data-go="">${ICON_BACK}Ana səhifə</button></div>
     <div class="head2"><h1>Ayarlar</h1></div>
     ${group('Ümumi', [soundRow, fold('push', 'Telefon bildirişləri', ps === 'on' ? 'Açıq' : ps === 'unsupported' ? 'Dəstəklənmir' : ps === 'denied' ? 'Bloklanıb' : 'Bağlı', pushHtml)])}
-    ${group('Təhlükəsizlik', [fold('sec', 'İki mərhələli giriş', si.twofa ? 'Açıq' : 'Bağlı', secHtml, !!sec), usersHtml ? fold('usr', 'İstifadəçilər', '', usersHtml) : '', fold('log', 'Giriş jurnalı', lastLogin ? fmtDateTime(lastLogin.at) : '', logHtml)])}
+    ${group('Təhlükəsizlik', [fold('sec', 'İki mərhələli giriş', si.twofa ? 'Açıq' : 'Bağlı', secHtml, !!sec), accHtml ? fold('acc', 'Hesab', me.email ?? '', accHtml) : '', usersHtml ? fold('usr', 'İstifadəçilər', '', usersHtml) : '', fold('log', 'Giriş jurnalı', lastLogin ? fmtDateTime(lastLogin.at) : '', logHtml)])}
     ${group('Bağlantılar', [fold('tg', 'Telegram', s.connected && s.linked ? 'Bağlı' : s.connected ? 'Son addım' : 'Bağlı deyil', body), fold('ai', 'Qəbz oxuma', ai.connected ? 'Aktiv' : 'Açar yoxdur', aiHtml), fold('gm', 'Səyahət köməkçisi', gm.connected ? 'Aktiv' : 'Açar yoxdur', gmHtml), fold('om', 'Film reytinqi', om.connected ? 'Aktiv' : 'Açar yoxdur', omHtml)])}
     <div style="height:24px"></div></div>`;
 }
@@ -165,6 +172,31 @@ export function handleSettingsClick(el: HTMLElement, rerender: () => void): bool
         else { await api('POST', '/push/test'); toast('Test bildirişi göndərildi.'); return; }
         rerender();
       } catch (e) { toast(errorText(e)); }
+    })();
+    return true;
+  }
+  const ac = el.closest<HTMLElement>('[data-act^="acc-"]');
+  if (ac) {
+    const act = ac.dataset.act!;
+    const val = (id: string) => (document.getElementById(id) as HTMLInputElement | null)?.value ?? '';
+    void (async () => {
+      try {
+        if (act === 'acc-pw') {
+          await api('POST', '/account/password', { current: val('acc-cur'), next: val('acc-new') });
+          toast('Parol dəyişdirildi. Digər cihazlardan çıxış edildi.');
+          rerender();
+        } else if (act === 'acc-out') {
+          await api('POST', '/account/logout-all');
+          location.reload();
+        } else if (act === 'acc-del') {
+          if (ac.dataset.armed !== '1') { ac.dataset.armed = '1'; ac.textContent = 'Geri qaytarmaq olmaz. Təsdiq üçün hazırkı parolu yazıb yenidən toxunun'; return; }
+          await api('DELETE', '/account', { password: val('acc-cur') });
+          location.reload();
+        }
+      } catch (e) {
+        const err = document.getElementById('acc-err');
+        if (err) err.textContent = errorText(e); else toast(errorText(e));
+      }
     })();
     return true;
   }

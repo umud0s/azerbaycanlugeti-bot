@@ -13,7 +13,7 @@ describe('app shell', () => {
     await page.goto(srv.url);
     await page.fill('#pw', 'yanlis');
     await page.click('#login-go');
-    await page.waitForFunction(() => document.querySelector('#login-err')?.textContent?.includes('Parol səhvdir'));
+    await page.waitForFunction(() => document.querySelector('#login-err')?.textContent?.includes('parol səhvdir'));
     await page.close();
   });
   it('after login shows the Today screen with four tabs', async () => {

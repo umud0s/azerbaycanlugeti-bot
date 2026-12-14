@@ -8,6 +8,9 @@ export type Config = {
   ownerPasswordHash: string;
   tz: 'Asia/Baku';
   publicDir: string;
+  /** Hər kəs özü qeydiyyatdan keçə bilirmi (REGISTRATION=closed ilə bağlanır). */
+  registration: boolean;
+  maxAccounts: number;
 };
 
 export function loadConfig(env: NodeJS.ProcessEnv): Config {
@@ -26,5 +29,7 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
     ownerPasswordHash,
     tz: 'Asia/Baku',
     publicDir: path.resolve(env.PUBLIC_DIR ?? './public'),
+    registration: (env.REGISTRATION ?? 'open') !== 'closed',
+    maxAccounts: Number(env.MAX_ACCOUNTS ?? 500),
   };
 }

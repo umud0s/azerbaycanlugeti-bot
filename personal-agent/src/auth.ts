@@ -5,6 +5,7 @@ import type { FastifyInstance } from 'fastify';
 import type { Config } from './config.js';
 import { twofaEnabled, checkSecondFactor, logLogin } from './security/twofa.js';
 import { OWNER_ID, type Tenants } from './tenants.js';
+import { checkPassword } from './security/password.js';
 
 const scrypt = promisify(crypto.scrypt) as (pw: string, salt: Buffer, len: number) => Promise<Buffer>;
 
@@ -27,24 +28,32 @@ const COOKIE = 'sid';
 const SESSION_MS = 365 * 24 * 3600 * 1000;
 const MAX_FAILS = 5;
 const LOCK_MS = 15 * 60 * 1000;
-const PUBLIC = new Set(['/api/health', '/api/login']);
+const PUBLIC = new Set(['/api/health', '/api/login', '/api/register']);
+const REG_PER_HOUR = 5;
+const ACCOUNT_FAILS = 8;
+const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@.]{2,}$/;
 
 function sign(secret: string, payload: string): string {
   return crypto.createHmac('sha256', secret).update(payload).digest('hex');
 }
-function makeToken(secret: string, id: string, now: number): string {
+/** Qeydiyyatlı hesabın tokeni sessiya nömrəsini (sv) də daşıyır: parol dəyişəndə köhnə tokenlər işləmir. */
+function makeToken(secret: string, id: string, now: number, sv: number): string {
   const exp = String(now + SESSION_MS);
-  return `${id}.${exp}.${sign(secret, `${id}.${exp}`)}`;
+  if (sv === 0) return `${id}.${exp}.${sign(secret, `${id}.${exp}`)}`;
+  return `${id}.${exp}.${sv}.${sign(secret, `${id}.${exp}.${sv}`)}`;
 }
 /** İstifadəçi id-sini qaytarır. Köhnə (id-siz) sessiyalar əsas hesaba aiddir. */
-function readToken(secret: string, token: string | undefined, now: number): string | null {
+function readToken(secret: string, token: string | undefined, now: number, versionOf: (id: string) => number): string | null {
   if (!token) return null;
   const parts = token.split('.');
-  const [id, exp, sig] = parts.length === 2 ? [OWNER_ID, parts[0], parts[1]] : parts;
-  if (!id || !exp || !sig || parts.length > 3) return null;
-  const good = sign(secret, parts.length === 2 ? exp : `${id}.${exp}`);
+  if (parts.length < 2 || parts.length > 4) return null;
+  const sv = parts.length === 4 ? Number(parts[2]) : 0;
+  const [id, exp, sig] = parts.length === 2 ? [OWNER_ID, parts[0], parts[1]] : parts.length === 3 ? parts : [parts[0], parts[1], parts[3]];
+  if (!id || !exp || !sig) return null;
+  const good = sign(secret, parts.length === 2 ? exp : parts.length === 3 ? `${id}.${exp}` : `${id}.${exp}.${parts[2]}`);
   if (sig.length !== good.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(good))) return null;
-  return Number(exp) > now ? id : null;
+  if (!(Number(exp) > now)) return null;
+  return sv === versionOf(id) ? id : null;
 }
 
 export function registerAuth(app: FastifyInstance, config: Config, tenants: Tenants): void {
@@ -55,7 +64,7 @@ export function registerAuth(app: FastifyInstance, config: Config, tenants: Tena
   app.addHook('onRequest', async (req, reply) => {
     const path = req.url.split('?')[0];
     if (!path.startsWith('/api/') || PUBLIC.has(path)) return;
-    const id = readToken(config.sessionSecret, req.cookies?.[COOKIE], Date.now());
+    const id = readToken(config.sessionSecret, req.cookies?.[COOKIE], Date.now(), (i) => tenants.sessionVersion(i));
     if (!id || !tenants.has(id)) return reply.code(401).send({ error: 'UNAUTHORIZED' });
     req.tenantId = id;
   });
@@ -64,21 +73,45 @@ export function registerAuth(app: FastifyInstance, config: Config, tenants: Tena
     if (req.tenantId) tenants.enter(req.tenantId, done); else done();
   });
 
+  // Başqa saytdan gələn dəyişdirici sorğuları rədd et (cookie SameSite=strict ilə birlikdə ikinci qat).
+  app.addHook('onRequest', async (req, reply) => {
+    if (req.method === 'GET' || req.method === 'HEAD' || !req.url.startsWith('/api/')) return;
+    const origin = req.headers.origin;
+    if (!origin) return;
+    let host = '';
+    try { host = new URL(origin).host; } catch { /* aşağıda rədd edilir */ }
+    if (host !== req.headers.host) return reply.code(403).send({ error: 'BAD_ORIGIN' });
+  });
+
+  const emailFails = new Map<string, { n: number; until: number }>();
+  const regLog = new Map<string, number[]>();
+  const setSession = (reply: import('fastify').FastifyReply, id: string, now: number) =>
+    reply.setCookie(COOKIE, makeToken(config.sessionSecret, id, now, tenants.sessionVersion(id)), {
+      httpOnly: true, secure: true, sameSite: 'strict', path: '/', maxAge: SESSION_MS / 1000,
+    });
+
   app.post('/api/login', async (req, reply) => {
     const ip = req.ip;
     const ua = req.headers['user-agent'];
     const now = Date.now();
     let logDb = tenants.dbOf(OWNER_ID);
     const log = (o: Parameters<typeof logLogin>[3]) => logLogin(logDb, ip, ua, o);
+    const body = (req.body ?? {}) as { email?: unknown; password?: unknown; code?: unknown };
+    const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
     const rec = fails.get(ip);
-    if (rec && rec.n >= MAX_FAILS && now < rec.until) { log('locked'); return reply.code(429).send({ error: 'TOO_MANY_ATTEMPTS' }); }
-    const body = (req.body ?? {}) as { password?: unknown; code?: unknown };
-    const user = typeof body.password === 'string' ? await tenants.findByPassword(body.password) : null;
+    const erec = email ? emailFails.get(email) : undefined;
+    if ((rec && rec.n >= MAX_FAILS && now < rec.until) || (erec && erec.n >= ACCOUNT_FAILS && now < erec.until)) {
+      log('locked');
+      return reply.code(429).send({ error: 'TOO_MANY_ATTEMPTS' });
+    }
+    // E-poçt yazılıbsa qeydiyyatlı hesab axtarılır; boşdursa əsas hesab və köhnə tip (parolla girən) hesablar.
+    const pw = typeof body.password === 'string' ? body.password : null;
+    const user = pw === null ? null : email ? await tenants.findByEmail(email, pw) : await tenants.findByPassword(pw);
     if (user) logDb = tenants.dbOf(user.id);
-    const ok = !!user;
     const fail = (o: 'wrong_password' | 'wrong_code', error: string) => {
       const n = (rec && now < rec.until ? rec.n : 0) + 1;
       fails.set(ip, { n, until: now + LOCK_MS });
+      if (email) emailFails.set(email, { n: (erec && now < erec.until ? erec.n : 0) + 1, until: now + LOCK_MS });
       log(o);
       return reply.code(401).send({ error });
     };
@@ -89,11 +122,37 @@ export function registerAuth(app: FastifyInstance, config: Config, tenants: Tena
       if (!checkSecondFactor(logDb, body.code, now)) return fail('wrong_code', 'BAD_CODE');
     }
     fails.delete(ip);
+    if (email) emailFails.delete(email);
     log('ok');
-    reply.setCookie(COOKIE, makeToken(config.sessionSecret, user.id, now), {
-      httpOnly: true, secure: true, sameSite: 'strict', path: '/', maxAge: SESSION_MS / 1000,
-    });
+    setSession(reply, user.id, now);
     return reply.code(204).send();
+  });
+
+  /** Açıq qeydiyyat: hər kəs özü hesab açır, hesabın ayrı bazası yaranır. */
+  app.post('/api/register', async (req, reply) => {
+    const now = Date.now();
+    const b = (req.body ?? {}) as { email?: unknown; name?: unknown; password?: unknown };
+    if (!config.registration || !tenants.accounts) return reply.code(403).send({ error: 'REGISTRATION_CLOSED' });
+    const recent = (regLog.get(req.ip) ?? []).filter((t) => now - t < 3600_000);
+    if (recent.length >= REG_PER_HOUR) return reply.code(429).send({ error: 'TOO_MANY_ATTEMPTS' });
+    recent.push(now); regLog.set(req.ip, recent);
+    const email = typeof b.email === 'string' ? b.email.trim().toLowerCase() : '';
+    const name = typeof b.name === 'string' ? b.name.trim().replace(/\s+/g, ' ') : '';
+    const pw = typeof b.password === 'string' ? b.password : '';
+    if (!EMAIL_RE.test(email)) return reply.code(400).send({ error: 'BAD_EMAIL' });
+    if (name.length < 1 || name.length > 40) return reply.code(400).send({ error: 'BAD_NAME' });
+    const problem = checkPassword(pw, email, name);
+    if (problem) return reply.code(400).send({ error: problem });
+    if (tenants.accounts.count() >= config.maxAccounts) return reply.code(503).send({ error: 'REGISTRATION_FULL' });
+    try {
+      const user = await tenants.register(email, name, pw);
+      logLogin(tenants.dbOf(user.id), req.ip, req.headers['user-agent'], 'ok');
+      setSession(reply, user.id, now);
+      return reply.code(201).send({ ok: true });
+    } catch (e) {
+      if ((e as Error).message === 'EMAIL_TAKEN') return reply.code(409).send({ error: 'EMAIL_TAKEN' });
+      throw e;
+    }
   });
 
   app.post('/api/logout', async (_req, reply) => {
@@ -101,6 +160,39 @@ export function registerAuth(app: FastifyInstance, config: Config, tenants: Tena
     return reply.code(204).send();
   });
   app.get('/api/me', async (req) => ({ ok: true, ...tenants.get(req.tenantId)! }));
+
+  // Hesabın öz əməliyyatları (əsas hesab parolunu .env-dən idarə edir, buradan dəyişmir).
+  const notOwner = (id: string) => id !== OWNER_ID;
+  app.post('/api/account/password', async (req, reply) => {
+    const b = (req.body ?? {}) as { current?: unknown; next?: unknown };
+    const id = req.tenantId;
+    if (!notOwner(id)) return reply.code(403).send({ error: 'FORBIDDEN' });
+    if (typeof b.current !== 'string' || typeof b.next !== 'string') return reply.code(400).send({ error: 'VALIDATION' });
+    const me = tenants.get(id)!;
+    if (!(await tenants.checkPassword(id, b.current))) return reply.code(401).send({ error: 'BAD_PASSWORD' });
+    const problem = checkPassword(b.next, me.email ?? '', me.name);
+    if (problem) return reply.code(400).send({ error: problem });
+    try { await tenants.setPassword(id, b.next); } catch (e) { if ((e as Error).message === 'PASSWORD_TAKEN') return reply.code(409).send({ error: 'PASSWORD_TAKEN' }); throw e; }
+    setSession(reply, id, Date.now());
+    return reply.code(204).send();
+  });
+  app.post('/api/account/logout-all', async (req, reply) => {
+    const id = req.tenantId;
+    if (!notOwner(id) || !tenants.accounts?.byId(id)) return reply.code(403).send({ error: 'FORBIDDEN' });
+    tenants.accounts.revokeSessions(id);
+    reply.clearCookie(COOKIE, { path: '/' });
+    return reply.code(204).send();
+  });
+  /** Hesabı və bütün məlumatı birdəfəlik silir (mağaza qaydaları da bunu tələb edir). */
+  app.delete('/api/account', async (req, reply) => {
+    const id = req.tenantId;
+    const b = (req.body ?? {}) as { password?: unknown };
+    if (!notOwner(id)) return reply.code(403).send({ error: 'FORBIDDEN' });
+    if (typeof b.password !== 'string' || !(await tenants.checkPassword(id, b.password))) return reply.code(401).send({ error: 'BAD_PASSWORD' });
+    tenants.remove(id);
+    reply.clearCookie(COOKIE, { path: '/' });
+    return reply.code(204).send();
+  });
 }
 
 declare module 'fastify' { interface FastifyRequest { tenantId: string } }

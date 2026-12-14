@@ -6,13 +6,16 @@ import type { Config } from './config.js';
 import { openDb, migrate, type Db } from './db/index.js';
 import { hashPassword, verifyPassword } from './auth.js';
 import { makePushSender, type PushSender } from './push/index.js';
+import { Accounts } from './accounts.js';
 
-export type User = { id: string; name: string; owner: boolean };
+export type User = { id: string; name: string; owner: boolean; email?: string; registered?: boolean };
 type Stored = { id: string; name: string; hash: string };
 type Store = { id: string; db: Db };
 
 export const MAX_USERS = 10;
 export const OWNER_ID = 'owner';
+/** Naməlum e-poçtla giriş cəhdində də eyni işi görmək üçün (cavab vaxtı e-poçtun olub-olmadığını açmasın). */
+const DUMMY_HASH = `scrypt:${'00'.repeat(16)}:${'00'.repeat(64)}`;
 
 /**
  * Hər istifadəçinin öz bazası var: məlumatlar bir-birinə qarışmır.
@@ -22,6 +25,8 @@ export class Tenants {
   private als = new AsyncLocalStorage<Store>();
   private dbs = new Map<string, Db>();
   private pushers = new Map<string, PushSender>();
+  /** Qeydiyyatdan keçən hesablar (yalnız çox istifadəçili rejimdə). */
+  readonly accounts: Accounts | null;
   private listeners: { open: ((u: User, db: Db) => void)[]; close: ((id: string) => void)[] } = { open: [], close: [] };
   /** Cari sorğunun bazası kimi davranan obyekt: bütün route-lar bunu `db` kimi görür. */
   readonly db: Db;
@@ -30,6 +35,7 @@ export class Tenants {
 
   private constructor(private config: Config, ownerDb: Db, private usersFile: string | null, private dir: string | null) {
     this.dbs.set(OWNER_ID, ownerDb);
+    this.accounts = dir ? new Accounts(path.join(dir, 'accounts.sqlite')) : null;
     const cur = () => {
       const s = this.als.getStore();
       if (!s) throw new Error('Sorğu istifadəçi konteksti xaricindədir');
@@ -64,17 +70,56 @@ export class Tenants {
     fs.renameSync(tmp, this.usersFile);
   }
 
-  list(): User[] {
+  /** Əsas hesab və owner-in əlavə etdiyi köhnə tip hesablar (parolla girən). */
+  legacy(): User[] {
     return [{ id: OWNER_ID, name: 'Əsas hesab', owner: true }, ...this.read().map((u) => ({ id: u.id, name: u.name, owner: false }))];
   }
-  has(id: string): boolean { return this.list().some((u) => u.id === id); }
-  get(id: string): User | undefined { return this.list().find((u) => u.id === id); }
+  list(): User[] {
+    const reg = (this.accounts?.all() ?? []).map((a) => ({ id: a.id, name: a.name, owner: false, email: a.email, registered: true }));
+    return [...this.legacy(), ...reg];
+  }
+  has(id: string): boolean {
+    if (id === OWNER_ID) return true;
+    if (this.accounts?.byId(id)) return true;
+    return this.read().some((u) => u.id === id);
+  }
+  get(id: string): User | undefined {
+    const a = this.accounts?.byId(id);
+    if (a) return { id: a.id, name: a.name, owner: false, email: a.email, registered: true };
+    return this.legacy().find((u) => u.id === id);
+  }
+  /** Sessiya nömrəsi: parol dəyişəndə və ya «hər yerdən çıx» deyəndə artır, köhnə cookie-lər etibarsız olur. 0 = köhnə tip hesab. */
+  sessionVersion(id: string): number { return this.accounts?.byId(id)?.sv ?? 0; }
 
   /** Hər kəsin parolu fərqlidir: parola görə kimin girdiyi tapılır. */
   async findByPassword(pw: string): Promise<User | null> {
     if (await verifyPassword(pw, this.config.ownerPasswordHash)) return this.get(OWNER_ID)!;
     for (const u of this.read()) if (await verifyPassword(pw, u.hash)) return { id: u.id, name: u.name, owner: false };
     return null;
+  }
+
+  /** E-poçtla girən hesab. Tapılmasa da vaxt eyni qalsın deyə boş heşlə müqayisə edilir. */
+  async findByEmail(email: string, pw: string): Promise<User | null> {
+    const a = this.accounts?.byEmail(email.trim());
+    const ok = await verifyPassword(pw, a?.hash ?? DUMMY_HASH);
+    return a && ok ? this.get(a.id)! : null;
+  }
+  /** Seçilmiş hesabın parolunu yoxlayır (hesabı silmək, parolu dəyişmək üçün). */
+  async checkPassword(id: string, pw: string): Promise<boolean> {
+    if (id === OWNER_ID) return verifyPassword(pw, this.config.ownerPasswordHash);
+    const a = this.accounts?.byId(id);
+    if (a) return verifyPassword(pw, a.hash);
+    const u = this.read().find((x) => x.id === id);
+    return !!u && verifyPassword(pw, u.hash);
+  }
+  async register(email: string, name: string, password: string): Promise<User> {
+    if (!this.accounts) throw new Error('CLOSED');
+    if (this.accounts.byEmail(email)) throw new Error('EMAIL_TAKEN');
+    const a = this.accounts.create(email, name.trim(), await hashPassword(password));
+    const user: User = { id: a.id, name: a.name, owner: false, email: a.email, registered: true };
+    const db = this.dbOf(a.id);
+    for (const l of this.listeners.open) l(user, db);
+    return user;
   }
 
   dbOf(id: string): Db {
@@ -114,6 +159,7 @@ export class Tenants {
     return user;
   }
   async setPassword(id: string, password: string): Promise<void> {
+    if (this.accounts?.byId(id)) { this.accounts.setHash(id, await hashPassword(password)); return; }
     const list = this.read();
     const u = list.find((x) => x.id === id);
     if (!u) throw new Error('NOT_FOUND');
@@ -124,9 +170,10 @@ export class Tenants {
   }
   remove(id: string): boolean {
     const list = this.read();
-    if (!list.some((u) => u.id === id)) return false;
+    const reg = !!this.accounts?.byId(id);
+    if (!reg && !list.some((u) => u.id === id)) return false;
     for (const l of this.listeners.close) l(id);
-    this.write(list.filter((u) => u.id !== id));
+    if (reg) this.accounts!.remove(id); else this.write(list.filter((u) => u.id !== id));
     this.dbs.get(id)?.close();
     this.dbs.delete(id); this.pushers.delete(id);
     if (this.dir) for (const ext of ['', '-wal', '-shm']) fs.rmSync(path.join(this.dir, `${id}.sqlite${ext}`), { force: true });

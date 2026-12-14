@@ -15,7 +15,7 @@ export function registerUsers(app: FastifyInstance, tenants: Tenants): void {
     if (m === 'LIMIT') return reply.code(409).send({ error: 'LIMIT' });
     throw e;
   };
-  app.get('/api/users', async () => ({ users: tenants.list(), max: MAX_USERS }));
+  app.get('/api/users', async () => ({ users: tenants.legacy(), max: MAX_USERS, registered: tenants.accounts?.count() ?? 0 }));
   app.post('/api/users', async (req, reply) => {
     const p = body.safeParse(req.body);
     if (!p.success) return reply.code(400).send({ error: 'VALIDATION' });
