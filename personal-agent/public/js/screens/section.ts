@@ -1,6 +1,6 @@
 import { sectionById, specById } from '../specs.js';
 import { api } from '../api.js';
-import { esc, ICON_ARROW, ICON_BACK, fmtQ, sparkline, tabBar } from '../ui.js';
+import { esc, ICON_ARROW, ICON_BACK, fmtQ, sparkline } from '../ui.js';
 
 type Panel = {
   balance_q: number;
@@ -41,5 +41,5 @@ export async function sectionView(id: string): Promise<string> {
   const panel = id === 'maliyye' ? await bento() : '';
   return `<div class="screen"><div class="top"><button class="back" data-go="">${ICON_BACK}Ana səhifə</button></div>
     <div class="head2"><h1>${esc(s.title)}</h1><p>${esc(s.lead)}</p></div>
-    ${panel}<div class="list2" style="margin-top:14px">${cards.join('')}</div></div>${tabBar(id)}`;
+    ${panel}<div class="list2" style="margin-top:14px">${cards.join('')}</div></div>`;
 }

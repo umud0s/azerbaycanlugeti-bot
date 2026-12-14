@@ -602,3 +602,11 @@ a.btn, a.btn:visited { color: var(--ink); text-decoration: none; }
 .sw-ok::before { color: var(--cu1); }
 .sw-ok { box-shadow: 0 0 0 1px var(--cu1); }
 .ptr { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 8px); left: 50%; transform: translateX(-50%); z-index: 50; padding: 8px 16px; border-radius: 22px; border: 1px solid var(--line2); background: var(--glass); color: var(--ink); font-size: 14px; font-weight: 600; pointer-events: none; }
+
+/* Alt naviqasiya: bütün ekranlarda sabit və hərəkətsiz */
+.tabs { position: fixed; left: 0; right: 0; bottom: 0; transform: none; }
+.tabs[hidden] { display: none; }
+.screen { padding-bottom: 110px; }
+.fab { bottom: calc(88px + env(safe-area-inset-bottom, 0px)); }
+.toast { bottom: calc(160px + env(safe-area-inset-bottom, 0px)); }
+.tab:active { transform: none; opacity: .75; }

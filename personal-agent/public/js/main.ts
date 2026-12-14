@@ -8,7 +8,7 @@ import { settingsView, handleSettingsClick } from './screens/settings.js';
 import { handleMedClick } from './screens/meds.js';
 import { tripView, handleTripClick } from './screens/trip.js';
 import { askView, askResultView, handleAskClick, restoreDraft } from './screens/travel-ask.js';
-import { closeSheet, esc, toast, openQuick } from './ui.js';
+import { closeSheet, esc, toast, openQuick, tabBar } from './ui.js';
 import { play, unlockAudio } from './sound.js';
 import { registerWorker } from './push.js';
 import { watchUpdates } from './update.js';
@@ -34,6 +34,28 @@ function hideSplash(): void {
 }
 let pendingAdd = '';
 
+/* Alt naviqasiya bir dəfə qurulur və heç vaxt yenidən çəkilmir: ekranlar dəyişəndə yerində qalır, yalnız aktiv nişan dəyişir. */
+document.body.insertAdjacentHTML('beforeend', tabBar(''));
+const nav = document.querySelector<HTMLElement>('.tabs')!;
+nav.hidden = true;
+const SECTION_OF = (h: string): string | null => {
+  if (h === '') return '';
+  if (h === 'ayarlar') return null;
+  if (SECTIONS.some((s) => s.id === h)) return h;
+  if (h.startsWith('seyahet')) return 'sexsi';
+  return SPECS.find((s) => s.id === h)?.parent ?? '';
+};
+function syncNav(): void {
+  const active = SECTION_OF(location.hash.replace('#', ''));
+  nav.querySelectorAll<HTMLElement>('.tab').forEach((t) => {
+    const on = t.dataset.go === active;
+    t.classList.toggle('on', on);
+    if (on) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current');
+  });
+  nav.hidden = false;
+}
+const hideNav = () => { nav.hidden = true; };
+
 async function render(): Promise<void> {
   const token = ++renderToken;
   const h = location.hash.replace('#', '');
@@ -51,6 +73,7 @@ async function render(): Promise<void> {
     app.innerHTML = html;
     window.scrollTo(0, location.hash === lastHash ? y : 0);
     lastHash = location.hash;
+    syncNav();
     hideSplash();
     if (h === 'seyahet/ask') restoreDraft();
     if (pendingAdd && pendingAdd === h) { const id = pendingAdd; pendingAdd = ''; openAddForm(id); }
@@ -64,7 +87,7 @@ function start(): void {
   void render();
 }
 
-setAuthHandler(() => { closeSheet(); showLogin(app, start); hideSplash(); });
+setAuthHandler(() => { closeSheet(); hideNav(); showLogin(app, start); hideSplash(); });
 window.addEventListener('hashchange', () => { closeSheet(); void render(); });
 document.addEventListener('keydown', (e) => {
   const t = e.target as HTMLElement;
@@ -90,7 +113,7 @@ document.addEventListener('click', (e) => {
   const el = e.target as HTMLElement;
   if (el.closest('#sheetwrap')) return;
   clickSound(el);
-  if (el.closest('[data-logout]')) { void api('POST', '/logout').then(() => showLogin(app, start)); return; }
+  if (el.closest('[data-logout]')) { void api('POST', '/logout').then(() => { hideNav(); showLogin(app, start); }); return; }
   if (el.closest('[data-quick]')) {
     openQuick((spec) => { pendingAdd = spec; if (location.hash.replace('#', '') === spec) void render(); else location.hash = spec; });
     return;

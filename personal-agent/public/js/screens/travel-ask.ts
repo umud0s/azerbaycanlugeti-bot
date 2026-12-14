@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { api, errorText } from '../api.js';
-import { esc, ICON_BACK, tabBar, toast } from '../ui.js';
+import { esc, ICON_BACK, toast } from '../ui.js';
 import { fmtDay } from '../time.js';
 import { formatAmount } from '../../../src/money/amount.js';
 
@@ -29,7 +29,7 @@ export async function askView(): Promise<string> {
     }
     h += '</div>';
   }
-  return h + `<div class="spacer"></div></div>${tabBar('sexsi')}`;
+  return h + `<div class="spacer"></div></div>`;
 }
 
 let pollFor = '';
@@ -70,7 +70,7 @@ export async function askResultView(id: number, rerender: () => void): Promise<s
     if (p.warnings.length) h += `<p class="lh">Nəzərə alın</p><ul class="bul bad">${p.warnings.map((a: string) => `<li>${esc(a)}</li>`).join('')}</ul>`;
     h += '<p class="note">Qiymətlər araşdırma anındakı göstəricidir. Sifarişdən əvvəl keçidlərdən yoxlayın.</p>';
   }
-  return h + `<div class="spacer"></div></div>${tabBar('sexsi')}`;
+  return h + `<div class="spacer"></div></div>`;
 }
 
 export function handleAskClick(el: HTMLElement): boolean {

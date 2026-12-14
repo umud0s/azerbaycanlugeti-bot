@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { api, errorText } from '../api.js';
-import { convertValues, esc, fmtQ, ICON_BACK, itemToInputs, openSheet, tabBar, toast, closeSheet } from '../ui.js';
+import { convertValues, esc, fmtQ, ICON_BACK, itemToInputs, openSheet, toast, closeSheet } from '../ui.js';
 import { fmtDay } from '../time.js';
 import { formatAmount } from '../../../src/money/amount.js';
 import { TRIP_FIELDS, countdown } from '../trip-fields.js';
@@ -72,7 +72,7 @@ export async function tripView(id: number, rerender: () => void): Promise<string
   if (exp.length) h += `<div class="tlist">${exp.map((i) => row(i, i.category ?? '', `<span class="amt num">${esc(formatAmount(i.amount_q))}</span>`)).join('')}</div>`;
   else h += '<p class="empty">Bilet, yaşayış, yemək kimi xərcləri əvvəlcədən yazın, büdcə ilə müqayisə edək.</p>';
   h += '<div class="top-actions"><button class="btn alt small" data-trip="add:expense">Xərc əlavə et</button></div>';
-  return h + `<div class="spacer"></div></div>${tabBar('sexsi')}`;
+  return h + `<div class="spacer"></div></div>`;
 }
 
 async function saved(msg: string): Promise<void> { toast(msg); again(); }
