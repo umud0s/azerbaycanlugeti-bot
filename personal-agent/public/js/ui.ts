@@ -172,10 +172,10 @@ const TAB_ICON: Record<string, () => string> = {
   maliyye: () => SVG('<path d="M4 8.500A3 3 0 0 1 7 5.500h11V8.500"/><rect x="3" y="8" width="18" height="12.500" rx="3"/><path d="M21 13.500h-5a1.800 1.800 0 0 0 0 3.600h5"/><circle cx="16.400" cy="15.300" r=".5" fill="currentColor"/>'),
   sexsi: () => SVG('<circle cx="12" cy="8" r="4"/><path d="M4.500 20.500c.8-4 3.700-6 7.500-6s6.700 2 7.500 6"/>'),
 };
-/** Alt naviqasiya: ortada bayquş düyməsi (sürətli əlavə), aktiv bölmə `active` ilə seçilir. Düymələr ikonludur. */
+/** Alt naviqasiya: ortada «+» düyməsi (sürətli əlavə), aktiv bölmə `active` ilə seçilir. Düymələr ikonludur. */
 export function tabBar(active: string): string {
   const tab = (t: { id: string; label: string }) => `<button class="tab${t.id === active ? ' on' : ''}" data-go="${t.id}" aria-label="${t.id === '' ? `Bu gün, ${bakuDayNumber()}` : t.label}"${t.id === active ? ' aria-current="page"' : ''}>${TAB_ICON[t.id]()}</button>`;
-  return `<nav class="tabs" aria-label="Bölmələr">${TABS.slice(0, 2).map(tab).join('')}<button class="quick owlbtn" data-quick="1" data-owl="1" aria-label="Beynim: sürətli əlavə"><img src="/icons/icon-192.png" width="64" height="64" alt="" decoding="async"></button>${TABS.slice(2).map(tab).join('')}</nav>`;
+  return `<nav class="tabs" aria-label="Bölmələr">${TABS.slice(0, 2).map(tab).join('')}<button class="quick owlbtn" data-quick="1" data-owl="1" aria-label="Beynim: sürətli əlavə"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>${TABS.slice(2).map(tab).join('')}</nav>`;
 }
 
 export const QUICK: { spec: string; label: string; hint: string }[] = [

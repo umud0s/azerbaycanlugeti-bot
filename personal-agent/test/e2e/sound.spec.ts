@@ -66,7 +66,7 @@ describe('səs effektləri', () => {
     await page.close();
   });
 
-  it('bayquş düyməsi alt panelin ortasındadır və sürətli əlavəni açır', async () => {
+  it('«+» düyməsi alt panelin ortasındadır və sürətli əlavəni açır', async () => {
     const { page } = await newPhone(browser);
     await login(page, srv.url);
     await page.waitForSelector('.owlbtn');
@@ -77,7 +77,7 @@ describe('səs effektləri', () => {
     expect(r.off).toBeLessThan(2);
     expect(r.w).toBe(r.h);
     expect(r.nav).toBe(true);
-    expect(r.plus).toBe(false);
+    expect(r.plus).toBe(true);
     await page.click('.owlbtn');
     await page.waitForSelector('.qbtn');
     await page.close();
