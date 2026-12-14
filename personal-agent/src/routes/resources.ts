@@ -5,8 +5,9 @@ import type { Db } from '../db/index.js';
 import { registerCrud, text, reqText, moneyQ, type ResourceSpec } from './crud.js';
 import { nextOccurrence } from '../work/recurrence.js';
 import { findConflicts, buildCalendar } from '../work/calendar.js';
-import { bakuDay } from '../money/dates.js';
+import { bakuDay, addDays } from '../money/dates.js';
 import { isOpen, weighted } from '../finance/pipeline.js';
+import { occasionView, docView, habitsFor } from '../work/life.js';
 
 const optText = text().nullish();
 const pct = z.number().int().min(0).max(100);
@@ -176,10 +177,49 @@ const makeSpecs = (db: Db, now: () => Date): ResourceSpec[] => [
       priority: z.enum(['high', 'medium', 'low']).optional(), status: z.enum(['idea', 'planned', 'done']).optional(),
     }),
   },
+  {
+    path: 'occasions', table: 'occasions', searchFields: ['title', 'note'], orderBy: 'id DESC',
+    create: z.object({
+      title: reqText(), kind: z.enum(['birthday', 'anniversary', 'other']).optional(), date: dateText,
+      remind_days: z.number().int().min(0).max(60).optional(), contact_id: refId, note: optText,
+    }),
+    decorate: (o) => ({ ...o, ...occasionView(o.date as string, bakuDay(now().toISOString())) }),
+  },
+  {
+    path: 'documents', table: 'documents', searchFields: ['title', 'note'], orderBy: 'id DESC',
+    create: z.object({ title: reqText(), expires_on: dateText, remind_days: z.number().int().min(1).max(365).optional(), note: optText }),
+    decorate: (d) => ({ ...d, ...docView(d.expires_on as string, Number(d.remind_days), bakuDay(now().toISOString())) }),
+  },
+  {
+    path: 'shopping', table: 'shopping', searchFields: ['title'], orderBy: 'id DESC',
+    create: z.object({ title: reqText(), qty: optText, done: z.number().int().min(0).max(1).optional() }),
+  },
+  {
+    path: 'habits', table: 'habits', searchFields: ['title'], orderBy: 'id DESC',
+    create: z.object({ title: reqText(), active: z.number().int().min(0).max(1).optional() }),
+    decorate: (h) => ({ ...h, ...(habitsFor(db, bakuDay(now().toISOString())).find((x) => x.id === h.id) ?? {}) }),
+    beforeDelete: (id) => { db.prepare('DELETE FROM habit_logs WHERE habit_id = ?').run(id); return null; },
+  },
 ];
 
 export function registerResources(app: FastifyInstance, db: Db, now: () => Date = () => new Date()): void {
   for (const s of makeSpecs(db, now)) registerCrud(app, db, s);
+
+  // Vərdişlər: siyahı seriya və son 7 gün ilə; bu gün və ya dünən üçün işarələmə
+  app.post('/api/habits/:id/check', async (req, reply) => {
+    const id = Number((req.params as { id: string }).id);
+    const body = z.object({ done: z.boolean().optional(), day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional() }).safeParse(req.body ?? {});
+    const today = bakuDay(now().toISOString());
+    if (!body.success || !Number.isInteger(id) || !db.prepare('SELECT 1 FROM habits WHERE id = ?').get(id)) return reply.code(404).send({ error: 'NOT_FOUND' });
+    const day = body.data.day ?? today;
+    if (day > today || day < addDays(today, -1)) return reply.code(400).send({ error: 'VALIDATION' });
+    const has = !!db.prepare('SELECT 1 FROM habit_logs WHERE habit_id = ? AND day = ?').get(id, day);
+    const want = body.data.done ?? !has;
+    if (want && !has) db.prepare('INSERT INTO habit_logs(habit_id, day) VALUES(?, ?)').run(id, day);
+    if (!want && has) db.prepare('DELETE FROM habit_logs WHERE habit_id = ? AND day = ?').run(id, day);
+    return habitsFor(db, today).find((h) => h.id === id);
+  });
+  app.post('/api/shopping/clear-done', async () => ({ removed: db.prepare('DELETE FROM shopping WHERE done = 1').run().changes }));
 
   app.get('/api/meetings/conflicts', async (req) => {
     const q = req.query as { at?: string; duration?: string; exclude?: string };

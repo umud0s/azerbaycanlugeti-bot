@@ -11,10 +11,11 @@ import { planDebts } from '../finance/debtplan.js';
 import { getSetting } from '../telegram/store.js';
 import { bakuHm, owedNow } from '../telegram/reminders.js';
 import { getRitual } from './extras.js';
+import { occasionView, docView, habitsFor } from '../work/life.js';
 import { quietDays, followUpDraft, STALE_DAYS } from '../work/sales.js';
 
 export type TodayItem = {
-  kind: 'task' | 'meeting' | 'med' | 'payment' | 'contact' | 'proposal' | 'trip';
+  kind: 'task' | 'meeting' | 'med' | 'payment' | 'contact' | 'proposal' | 'trip' | 'occasion' | 'document' | 'habit';
   id: number | null;
   time: string | null;
   title: string;
@@ -31,6 +32,22 @@ const CONTACT_ACTS = [{ k: 'draft', label: 'Mesaj mətni' }, { k: 'wrote', label
 
 const diffDays = (from: string, to: string) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
 const inDays = (n: number) => (n <= 0 ? 'bu gün' : n === 1 ? 'sabah' : `${n} gün sonra`);
+
+/** Bu gün xərcləmək olar: ay sonuna qədər bəlli gəlir və öhdəliklər nəzərə alınır, qalan məbləğ qalan günlərə bölünür. */
+export function safeToday(db: Db, now: Date): number {
+  const today = bakuDay(now.toISOString());
+  const month = today.slice(0, 7);
+  const last = `${month}-${String(new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).getUTCDate()).padStart(2, '0')}`;
+  const daysLeft = diffDays(today, last) + 1;
+  const fc = buildForecast(db, now, Math.max(1, daysLeft));
+  let free = fc.balance_q;
+  for (const e of fc.events) {
+    if (e.date > last) continue;
+    if (e.kind === 'expense') free -= e.amount_q;
+    else if (e.source === 'expected') free += e.amount_q;
+  }
+  return Math.max(0, Math.floor(free / daysLeft));
+}
 
 export function buildToday(db: Db, now: Date) {
   const today = bakuDay(now.toISOString());
@@ -99,6 +116,25 @@ export function buildToday(db: Db, now: Date) {
     else if (n <= 0 && today <= (t.end_date ?? t.start_date)) items.push({ kind: 'trip', id: t.id, time: null, title: t.place, sub: 'Səyahət · davam edir', flag: null, go: `seyahet/${t.id}` });
   }
 
+  // Bu gün olan və ya yaxın əhəmiyyətli günlər
+  const occ = db.prepare('SELECT id, title, kind, date, remind_days FROM occasions').all() as { id: number; title: string; kind: string; date: string; remind_days: number }[];
+  for (const o of occ) {
+    const v = occasionView(o.date, today);
+    if (v.days_left > Math.min(o.remind_days, 3)) continue;
+    const what = o.kind === 'birthday' ? 'Ad günü' : o.kind === 'anniversary' ? 'İldönümü' : 'Xüsusi gün';
+    items.push({ kind: 'occasion', id: o.id, time: null, title: o.title, sub: `${what} · ${v.days_left === 0 ? 'bu gün' : inDays(v.days_left)}${v.turns ? ` · ${v.turns}` : ''}`, flag: v.days_left === 0 ? 'due' : null, go: 'gunler' });
+  }
+  // Müddəti bitən və ya yaxınlaşan sənədlər
+  const docs = db.prepare('SELECT id, title, expires_on, remind_days FROM documents').all() as { id: number; title: string; expires_on: string; remind_days: number }[];
+  for (const d of docs) {
+    const v = docView(d.expires_on, d.remind_days, today);
+    if (v.state === 'ok' || v.days_left > 14) continue;
+    items.push({ kind: 'document', id: d.id, time: null, title: d.title, sub: v.days_left < 0 ? `Sənəd · müddəti ${-v.days_left} gün əvvəl bitib` : `Sənəd · ${v.days_left === 0 ? 'müddəti bu gün bitir' : `${v.days_left} gün qalıb`}`, flag: v.days_left < 0 ? 'late' : 'due', go: 'senedler' });
+  }
+  const hab = habitsFor(db, today, true);
+  const habLeft = hab.filter((h) => !h.done_today);
+  if (hab.length && habLeft.length) items.push({ kind: 'habit', id: null, time: null, title: 'Vərdişlər', sub: `${hab.length - habLeft.length}/${hab.length} bu gün · qalan: ${habLeft.slice(0, 3).map((h) => h.title).join(', ')}`, flag: null, go: 'verdisler' });
+
   const rank = (i: TodayItem) => (i.flag === 'late' ? 0 : i.time ? 1 : 2);
   items.sort((a, b) => rank(a) - rank(b) || (a.time ?? '99').localeCompare(b.time ?? '99'));
 
@@ -166,7 +202,7 @@ export function buildToday(db: Db, now: Date) {
     summary,
     note,
     items,
-    money: hasAccounts ? { balance_q: fc.balance_q, end_balance_q: fc.end_balance_q, first_negative: fc.first_negative } : null,
+    money: hasAccounts ? { balance_q: fc.balance_q, end_balance_q: fc.end_balance_q, first_negative: fc.first_negative, safe_q: safeToday(db, now) } : null,
   };
 }
 

@@ -610,3 +610,6 @@ a.btn, a.btn:visited { color: var(--ink); text-decoration: none; }
 .fab { bottom: calc(88px + env(safe-area-inset-bottom, 0px)); }
 .toast { bottom: calc(160px + env(safe-area-inset-bottom, 0px)); }
 .tab:active { transform: none; opacity: .75; }
+.trow .dot.k-occasion { background: #c9b3e6; border-color: #c9b3e6; }
+.trow .dot.k-document { background: var(--alert); border-color: var(--alert); }
+.trow .dot.k-habit { background: var(--cu2); border-color: var(--cu2); }

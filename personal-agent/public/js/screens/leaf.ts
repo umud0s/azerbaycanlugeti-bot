@@ -29,6 +29,10 @@ const EMPTY: Record<string, string> = {
   kommunal: 'Kommunal ödənişi əlavə edin, vaxtından əvvəl xəbər verim.',
   daimi: 'Hər ay təkrarlanan ödənişi bir dəfə yazın, qalanını mən izləyim.',
   budce: 'Bir kateqoriya üçün limit qoyun, aşanda deyim.',
+  gunler: 'Ad günlərini və ildönümlərini yazın, vaxtından əvvəl xatırladım.',
+  senedler: 'Pasport, sığorta, vəsiqə: bitmə tarixini yazın, yeniləmək vaxtı gələndə deyim.',
+  alis: 'Alınacaq şeyi yazın. Alanda sağa sürüşdürün.',
+  verdisler: 'Hər gün etmək istədiyiniz bir vərdiş əlavə edin, seriyanı mən sayım.',
   tapshiriqlar: 'İlk tapşırığı yazın, vaxtı çatanda xatırladım.',
   gorushler: 'Görüşü əlavə edin, üst-üstə düşsə xəbər verim.',
   layiheler: 'Layihə açın, gəlir və xərcini ona bağlayın.',
@@ -102,7 +106,7 @@ function openForm(item?: any, preset?: Record<string, string>): void {
     onDelete: item && f.remove ? async () => { await f.remove!(item); await done('Silindi'); } : undefined,
     extra: item && (spec.actions || spec.history) ? [
       ...(spec.history ? [{ label: 'Tarixçə', run: () => { void spec.history!(item, d).then((h) => { closeSheet(); openInfo(f.title(item), h.sections); }).catch((e) => toast(errorText(e))); } }] : []),
-      ...(spec.actions ? spec.actions(item, d).map((a) => ({ label: a.label, run: () => { closeSheet(); openAction(a, item); } })) : []),
+      ...(spec.actions ? spec.actions(item, d).map((a) => ({ label: a.label, run: () => { closeSheet(); if (a.fields.length) openAction(a, item); else void a.run({}, item, d).then(() => done('Hazırdır')).catch((e) => toast(errorText(e))); } })) : []),
     ] : undefined,
   });
 }

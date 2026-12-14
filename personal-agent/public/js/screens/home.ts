@@ -6,7 +6,7 @@ const addDaysStr = (d: string, n: number): string => new Date(Date.parse(`${d}T1
 
 const DAYS = ['Bazar', 'Bazar ertəsi', 'Çərşənbə axşamı', 'Çərşənbə', 'Cümə axşamı', 'Cümə', 'Şənbə'];
 
-type Item = { kind: 'task' | 'meeting' | 'med' | 'payment' | 'contact' | 'proposal' | 'trip'; id: number | null; time: string | null; title: string; sub: string; flag: 'late' | 'conflict' | 'due' | null; go: string; acts?: { k: string; label: string }[]; draft?: string };
+type Item = { kind: 'task' | 'meeting' | 'med' | 'payment' | 'contact' | 'proposal' | 'trip' | 'occasion' | 'document' | 'habit'; id: number | null; time: string | null; title: string; sub: string; flag: 'late' | 'conflict' | 'due' | null; go: string; acts?: { k: string; label: string }[]; draft?: string };
 type Ritual = { focus: string | null; focus_done: boolean; mood: 'good' | 'ok' | 'tired' | null };
 type Tiles = {
   day: { done: number; total: number };
@@ -20,7 +20,7 @@ type Today = {
   ritual: Ritual;
   plan: { daily_spend_q: number; budget: { name: string; pct: number; over: boolean } | null; meds_today: number; weight: number | null };
   tomorrow: { items: { time: string | null; title: string; kind: string }[]; total: number; carry: number };
-  summary: { tasks_done: number; meetings_held: number; spent_q: number; spent_n: number }; note: { text: string; go: string }; items: Item[]; money: { balance_q: number; end_balance_q: number; first_negative: string | null } | null };
+  summary: { tasks_done: number; meetings_held: number; spent_q: number; spent_n: number }; note: { text: string; go: string }; items: Item[]; money: { balance_q: number; end_balance_q: number; first_negative: string | null; safe_q: number } | null };
 
 const PERIOD = { morning: 'Səhər', day: 'Gündüz', evening: 'Axşam' } as const;
 const FLAG: Record<string, string> = { late: 'Gecikir', conflict: 'Üst-üstə', due: 'Yaxındır' };
@@ -89,7 +89,7 @@ function bento(t: Today): string {
   const pct = k.day.total ? Math.round((k.day.done / k.day.total) * 100) : 0;
   const cards: string[] = [];
   cards.push(`<button class="ht" data-go="tapshiriqlar"><span class="lab">Gün</span><span class="ring" style="--p:${pct}" role="img" aria-label="${k.day.done} iş ${k.day.total} işdən tamamlanıb"><span class="num">${k.day.done}/${k.day.total}</span></span><span class="ts">${k.day.total - k.day.done > 0 ? `${k.day.total - k.day.done} iş qalıb` : k.day.total ? 'Hamısı tamamdır' : 'Bu gün boşdur'}</span></button>`);
-  if (t.money) cards.push(`<button class="ht" data-go="maliyye"><span class="lab">Qalıq</span><b class="v num ${t.money.balance_q < 0 ? 'bad' : ''}">${esc(fmtQ(t.money.balance_q))}</b>${k.spark ? sparkline(k.spark, 100, 30) : ''}<span class="ts${t.money.first_negative ? ' bad' : ''}">${t.money.first_negative ? 'Proqnoz: vəsait çatmaya bilər' : t.plan.daily_spend_q ? `orta xərc ${esc(fmtQ(t.plan.daily_spend_q))}/gün` : '30 günlük proqnoz'}</span></button>`);
+  if (t.money) cards.push(`<button class="ht" data-go="maliyye"><span class="lab">Qalıq</span><b class="v num ${t.money.balance_q < 0 ? 'bad' : ''}">${esc(fmtQ(t.money.balance_q))}</b>${k.spark ? sparkline(k.spark, 100, 30) : ''}<span class="ts${t.money.first_negative ? ' bad' : ''}">${t.money.first_negative ? 'Proqnoz: vəsait çatmaya bilər' : `bu gün ${esc(fmtQ(t.money.safe_q))} xərcləmək olar`}</span></button>`);
   if (k.med) cards.push(`<button class="ht" data-go="dermanlar"><span class="lab">Dərman</span><b class="v num">${k.med.taken}/${k.med.total}</b><span class="ts">${k.med.next ? (k.med.next < nowHm() ? `${esc(k.med.next)} qəbul edilməyib` : `növbəti ${esc(k.med.next)}`) : 'hamısı qəbul edilib'}</span><span class="pbar"><i style="width:${Math.round((k.med.taken / k.med.total) * 100)}%"></i></span></button>`);
   if (k.trip) cards.push(`<button class="ht" data-go="seyahet/${k.trip.id}"><span class="lab">${esc(k.trip.place)}</span><b class="v">${k.trip.ongoing ? 'davam edir' : `${k.trip.days} gün`}</b><span class="ts">${k.trip.pack_total ? `əşyalar ${k.trip.pack_done}/${k.trip.pack_total}` : 'əşya siyahısı yoxdur'}</span>${k.trip.pack_total ? `<span class="pbar"><i style="width:${Math.round((k.trip.pack_done / k.trip.pack_total) * 100)}%"></i></span>` : ''}</button>`);
   if (cards.length % 2) cards[cards.length - 1] = cards[cards.length - 1].replace('class="ht"', 'class="ht wide"');

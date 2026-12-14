@@ -2,6 +2,7 @@ import type { Db } from '../db/index.js';
 import { addDays, bakuDay } from '../money/dates.js';
 import { formatAmount } from '../money/amount.js';
 import { bakuToIso } from '../work/recurrence.js';
+import { occasionView, docView, habitsFor } from '../work/life.js';
 import { quietDays, lastStep, followUpDraft, STALE_DAYS } from '../work/sales.js';
 import { categoryLabel, payTypeLabel } from '../debts.js';
 
@@ -116,6 +117,7 @@ export function dueReminders(db: Db, nowDate: Date): Reminder[] {
   }
   if (Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Baku', hour: '2-digit', hourCycle: 'h23' }).format(nowDate)) >= 10) salesReminders(db, today, out);
   tripReminders(db, today, now, out);
+  lifeReminders(db, today, nowDate, out);
   const sent = db.prepare('SELECT 1 FROM sent_notifications WHERE key = ?');
   return out.filter((r) => !sent.get(r.key));
 }
@@ -162,5 +164,38 @@ function tripReminders(db: Db, today: string, now: number, out: Reminder[]): voi
         if (!Number.isNaN(at) && now >= at - 60 * MIN && now <= at + 30 * MIN) out.push({ key: `tripitem:${it.id}:${it.day}:${it.time}`, url, text: `${t.place}: ${it.title}\nSaat ${it.time} · ${leftText(at - now)}` });
       }
     }
+  }
+}
+
+/** Ad günü / ildönümü, sənəd müddəti və vərdiş seriyası. Səhər 09:00-dan sonra (vərdiş üçün axşam 20:00-dan sonra). */
+function lifeReminders(db: Db, today: string, nowDate: Date, out: Reminder[]): void {
+  const hour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Baku', hour: '2-digit', hourCycle: 'h23' }).format(nowDate));
+  if (hour >= 9) {
+    const occ = db.prepare('SELECT id, title, kind, date, remind_days, note FROM occasions').all() as { id: number; title: string; kind: string; date: string; remind_days: number; note: string | null }[];
+    for (const o of occ) {
+      const v = occasionView(o.date, today);
+      const what = o.kind === 'birthday' ? 'ad günü' : o.kind === 'anniversary' ? 'ildönümü' : 'xüsusi gün';
+      const age = v.turns && o.kind === 'birthday' ? ` (${v.turns} yaş)` : v.turns && o.kind === 'anniversary' ? ` (${v.turns}-ci il)` : '';
+      const idea = o.note ? `\nHədiyyə fikri: ${o.note}` : '';
+      if (v.days_left === 0) out.push({ key: `occ:${o.id}:${v.next}:0`, url: '/#gunler', text: `Bu gün ${o.title} ${what}${age}. Təbrik etməyi unutmayın.${idea}` });
+      else if (o.remind_days > 0 && v.days_left <= o.remind_days) out.push({ key: `occ:${o.id}:${v.next}:pre`, url: '/#gunler', text: `${v.days_left === 1 ? 'Sabah' : `${v.days_left} gün sonra`} ${o.title} ${what}${age}. Hədiyyə və ya zəng üçün vaxt var.${idea}` });
+    }
+  }
+  if (hour >= 10) {
+    const docs = db.prepare('SELECT id, title, expires_on, remind_days FROM documents').all() as { id: number; title: string; expires_on: string; remind_days: number }[];
+    for (const d of docs) {
+      const v = docView(d.expires_on, d.remind_days, today);
+      // Yalnız ən son çatmış pillə: ilk xəbərdarlıq, sonra 7 gün, 1 gün, bitmə günü, bitib
+      const step = v.days_left < 0 ? 'x' : v.days_left === 0 ? '0' : v.days_left <= 1 ? '1' : v.days_left <= 7 && d.remind_days > 7 ? '7' : v.days_left <= d.remind_days ? 'a' : '';
+      if (!step) continue;
+      const text = v.days_left < 0 ? `${d.title} müddəti ${-v.days_left} gün əvvəl bitib. Yeniləməyi təxirə salmayın.`
+        : v.days_left === 0 ? `${d.title} müddəti bu gün bitir.`
+        : `${d.title} müddətinin bitməsinə ${v.days_left} gün qalıb. Yeniləmək üçün vaxt var.`;
+      out.push({ key: `doc:${d.id}:${d.expires_on}:${step}`, url: '/#senedler', text });
+    }
+  }
+  if (hour >= 20) {
+    const left = habitsFor(db, today, true).filter((h) => !h.done_today && h.streak >= 2);
+    for (const h of left) out.push({ key: `habit:${h.id}:${today}`, url: '/#verdisler', text: `«${h.title}» seriyası ${h.streak} gündür davam edir. Bu gün hələ qeyd etməmisiniz, seriya qırılmasın.` });
   }
 }

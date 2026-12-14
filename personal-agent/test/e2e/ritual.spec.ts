@@ -88,7 +88,6 @@ describe('əlaqələr', () => {
 
     await page.click('.item');
     await page.click('[data-sheet-extra="1"]');
-    await page.click('[data-sheet-save]');
     await page.waitForFunction(() => document.querySelector('.item .m')?.textContent?.includes('bu gün'));
     expect(errors).toEqual([]);
     await page.close();
