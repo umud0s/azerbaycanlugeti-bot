@@ -175,7 +175,7 @@ const TAB_ICON: Record<string, () => string> = {
 /** Alt naviqasiya: ortada bayquş düyməsi (sürətli əlavə), aktiv bölmə `active` ilə seçilir. Düymələr ikonludur. */
 export function tabBar(active: string): string {
   const tab = (t: { id: string; label: string }) => `<button class="tab${t.id === active ? ' on' : ''}" data-go="${t.id}" aria-label="${t.id === '' ? `Bu gün, ${bakuDayNumber()}` : t.label}"${t.id === active ? ' aria-current="page"' : ''}>${TAB_ICON[t.id]()}</button>`;
-  return `<nav class="tabs" aria-label="Bölmələr">${TABS.slice(0, 2).map(tab).join('')}<button class="quick owlbtn" data-quick="1" data-owl="1" aria-label="Bayquş: sürətli əlavə"><img src="/icons/icon-192.png" width="64" height="64" alt="" decoding="async"></button>${TABS.slice(2).map(tab).join('')}</nav>`;
+  return `<nav class="tabs" aria-label="Bölmələr">${TABS.slice(0, 2).map(tab).join('')}<button class="quick owlbtn" data-quick="1" data-owl="1" aria-label="Beynim: sürətli əlavə"><img src="/icons/icon-192.png" width="64" height="64" alt="" decoding="async"></button>${TABS.slice(2).map(tab).join('')}</nav>`;
 }
 
 export const QUICK: { spec: string; label: string; hint: string }[] = [

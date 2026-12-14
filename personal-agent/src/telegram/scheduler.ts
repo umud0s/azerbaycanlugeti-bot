@@ -29,7 +29,7 @@ export async function runTick(db: Db, client: TgClient | null, now: Date, push?:
   const deliver = async (text: string, extra: { url?: string; med?: { id: number; time: string; day: string } } = {}): Promise<boolean> => {
     let ok = false;
     if (tg) { try { await tg.client.sendMessage(tg.chatId, text); ok = true; } catch (e) { console.error('Telegram mesajı göndərilmədi:', (e as Error).message); } }
-    if (hasPush && (await pushToAll(db, push!, text, 'Bayquş', extra))) ok = true;
+    if (hasPush && (await pushToAll(db, push!, text, 'Beynim', extra))) ok = true;
     return ok;
   };
   for (const r of dueReminders(db, now)) {

@@ -16,7 +16,7 @@ export async function askView(): Promise<string> {
   const [list, gm, an] = await Promise.all([api<any[]>('GET', '/trip-requests'), api<{ connected: boolean }>('GET', '/settings/gemini'), api<{ connected: boolean }>('GET', '/settings/ai')]);
   const pill = (r: any) => r.status === 'pending' ? ['Araşdırılır', 'wait'] : r.status === 'failed' ? ['Alınmadı', 'late'] : r.trip_id ? ['Plan var', 'done'] : ['Hazırdır', 'done'];
   let h = `<div class="screen"><div class="top"><button class="back" data-go="seyahet">${ICON_BACK}Səyahətlər</button></div>`;
-  h += '<div class="head3"><h1>Səyahət köməkçisi</h1><p class="note" style="margin:6px 0 0">Nə istədiyinizi sadə cümlə ilə yazın: tarix, büdcə, aktarma, şərtlər. Bayquş qiymətləri axtarıb təklif hazırlayacaq. Sifariş və ödəniş həmişə sizdə qalır.</p></div>';
+  h += '<div class="head3"><h1>Səyahət köməkçisi</h1><p class="note" style="margin:6px 0 0">Nə istədiyinizi sadə cümlə ilə yazın: tarix, büdcə, aktarma, şərtlər. Beynim qiymətləri axtarıb təklif hazırlayacaq. Sifariş və ödəniş həmişə sizdə qalır.</p></div>';
   if (!gm.connected && !an.connected) h += '<div class="opt"><b>Əvvəlcə pulsuz açarı qoşun</b><p class="note" style="margin:6px 0 0">Köməkçinin internetdə axtarması üçün Google-un pulsuz açarı lazımdır. Kart və ödəniş tələb olunmur, bir dəqiqə çəkir.</p><div class="top-actions"><button class="btn alt small" data-go="ayarlar">Ayarlara keç</button></div></div>';
   h += `<label class="lh" for="ask_prompt">Tapşırıq</label><textarea id="ask_prompt" class="askbox" rows="5" maxlength="2000" placeholder="Məs. 5 dekabr – 5 fevral arası mənə ən ucuz səyahət planı hazırla. Biletləri aktarmasız seç."></textarea>`;
   h += `<div class="top-actions"><button class="btn" data-ask="send">Araşdır</button></div>`;

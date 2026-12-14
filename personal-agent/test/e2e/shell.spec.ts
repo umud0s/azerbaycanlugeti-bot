@@ -81,8 +81,8 @@ describe('app shell', () => {
     });
     expect(r.centered).toBeLessThan(2);
     expect(r.above).toBe(true);
-    expect(r.title).toBe('Bayquş');
-    expect(r.h1).toBe('Bayquş');
+    expect(r.title).toBe('Beynim');
+    expect(r.h1).toBe('Beynim');
     await page.close();
   });
   it('session persists across reload', async () => {

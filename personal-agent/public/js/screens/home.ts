@@ -145,6 +145,6 @@ export async function homeView(): Promise<string> {
     ? `<p class="lh">Ən vacib iş</p><div class="ritual"><div class="rq"><div><button class="rfocus${t.ritual.focus_done ? ' done' : ''}" data-rt="focus-toggle"><span class="box"></span><span>${esc(t.ritual.focus)}</span></button></div></div></div>`
     : '';
   return `<div class="screen today"><div class="hello dp-${t.period}"><div class="topbar"><button class="iconbtn" data-go="ayarlar" aria-label="Ayarlar" title="Ayarlar">${ICON_GEAR}</button><button class="iconbtn" data-logout="1" aria-label="Çıxış" title="Çıxış">${ICON_LOGOUT}</button></div><p class="date2"><span class="per">${PERIOD[t.period]}</span><b>${esc(fmtDay(today))} ${today.slice(0, 4)}</b><span>${DAYS[dow]}</span></p></div>
-    <button class="anote" data-go="${esc(t.note.go)}"><span class="lab">Bayquş deyir</span><span class="atext">${esc(t.note.text)}</span></button>
+    <button class="anote" data-go="${esc(t.note.go)}"><span class="lab">Beynim deyir</span><span class="atext">${esc(t.note.text)}</span></button>
     ${bento(t)}${morning}${focusStrip}${evening}${nextHtml}<p class="lh">${next ? 'Sonra' : 'Bu gün'}</p><div class="tlist">${list}</div></div>`;
 }

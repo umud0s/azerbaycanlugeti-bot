@@ -35,7 +35,7 @@ describe('telefon bildirişləri', () => {
     expect((await call('POST', '/api/push/subscribe', SUB)).json().devices).toBe(1);
     expect((await call('POST', '/api/push/test')).statusCode).toBe(204);
     expect(sent).toHaveLength(1);
-    expect(sent[0].payload.title).toBe('Bayquş');
+    expect(sent[0].payload.title).toBe('Beynim');
   });
   it('Telegram olmadan xatırlatma və səhər hesabatı push ilə gəlir, təkrar göndərilmir', async () => {
     const { sender, sent } = fakeSender();

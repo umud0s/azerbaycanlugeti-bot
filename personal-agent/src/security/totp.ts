@@ -46,5 +46,5 @@ export function verifyTotp(secret: string, code: string, nowMs: number): number 
   return null;
 }
 
-export const otpauthUri = (secret: string, account: string, issuer = 'Bayquş'): string =>
+export const otpauthUri = (secret: string, account: string, issuer = 'Beynim'): string =>
   `otpauth://totp/${encodeURIComponent(`${issuer}:${account}`)}?secret=${secret}&issuer=${encodeURIComponent(issuer)}&algorithm=SHA1&digits=6&period=30`;

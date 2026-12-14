@@ -1,8 +1,8 @@
-// Bayquş: telefona gələn bildirişlər. Tətbiq bağlı olsa da işləyir.
+// Beynim: telefona gələn bildirişlər. Tətbiq bağlı olsa da işləyir.
 self.addEventListener('push', (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch { d = { body: e.data ? e.data.text() : '' }; }
-  e.waitUntil(self.registration.showNotification(d.title || 'Bayquş', {
+  e.waitUntil(self.registration.showNotification(d.title || 'Beynim', {
     body: d.body || '',
     icon: '/icons/icon-192.png',
     badge: '/icons/icon-192.png',

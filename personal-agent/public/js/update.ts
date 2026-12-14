@@ -38,7 +38,7 @@ function announce(v: string): void {
   try {
     const seen = localStorage.getItem('bq_version');
     localStorage.setItem('bq_version', v);
-    if (seen && seen !== v) toast('Bayquş yeniləndi, yeni versiya aktivdir');
+    if (seen && seen !== v) toast('Beynim yeniləndi, yeni versiya aktivdir');
   } catch { /* yaddaş əlçatmazdırsa xəbər verilmir */ }
 }
 
