@@ -48,3 +48,13 @@ echo 'uzun-parol-12345' | node --import tsx scripts/hash-password.ts   # OWNER_P
 cp .env.example .env          # doldurun
 npm run build:web && npm start
 ```
+
+## Mobil tətbiq və hesablar (`.env`)
+
+| Dəyişən | Mənası |
+| --- | --- |
+| `REGISTRATION` | `closed` yazılsa, yeni qeydiyyat (e-poçt və Google) bağlanır. Boşdursa açıqdır. |
+| `MAX_ACCOUNTS` | Ümumi hesab limiti (standart 500). |
+| `GOOGLE_CLIENT_IDS` | Google OAuth müştəri ID-ləri, vergüllə ayrılmış. Gizli deyil, amma boşdursa «Google ilə giriş» bağlıdır. Android və web ID-lərini birlikdə yazın. |
+
+Mobil API: `POST /api/mobile/{login,register,google,refresh,logout}`. Access token 15 dəqiqə, yenilənmə (refresh) tokeni 90 gün yaşayır və hər istifadədə dəyişir. Köhnə token təkrar işlədilərsə, cihaz tamamilə ləğv olunur. Cihazlar: `GET /api/account/devices`, `DELETE /api/account/devices/:id`.

@@ -11,6 +11,8 @@ export type Config = {
   /** Hər kəs özü qeydiyyatdan keçə bilirmi (REGISTRATION=closed ilə bağlanır). */
   registration: boolean;
   maxAccounts: number;
+  /** Google ilə girişin qəbul etdiyi OAuth müştəri ID-ləri (gizli deyil; boşdursa Google girişi bağlıdır). */
+  googleClientIds: string[];
 };
 
 export function loadConfig(env: NodeJS.ProcessEnv): Config {
@@ -31,5 +33,6 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
     publicDir: path.resolve(env.PUBLIC_DIR ?? './public'),
     registration: (env.REGISTRATION ?? 'open') !== 'closed',
     maxAccounts: Number(env.MAX_ACCOUNTS ?? 500),
+    googleClientIds: (env.GOOGLE_CLIENT_IDS ?? '').split(',').map((x) => x.trim()).filter(Boolean),
   };
 }

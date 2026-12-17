@@ -104,6 +104,18 @@ export class Tenants {
     const ok = await verifyPassword(pw, a?.hash ?? DUMMY_HASH);
     return a && ok ? this.get(a.id)! : null;
   }
+  /** Google ilə təsdiqlənmiş e-poçt: hesab varsa ona girir, yoxdursa parolsuz hesab açır. */
+  async signInWithGoogle(email: string, name: string, canCreate: () => boolean): Promise<User | null> {
+    if (!this.accounts) return null;
+    const existing = this.accounts.byEmail(email);
+    if (existing) return this.get(existing.id)!;
+    if (!canCreate()) return null;
+    const a = this.accounts.create(email, name.trim() || email.split('@')[0], '');
+    const user: User = { id: a.id, name: a.name, owner: false, email: a.email, registered: true };
+    const db = this.dbOf(a.id);
+    for (const l of this.listeners.open) l(user, db);
+    return user;
+  }
   /** Seçilmiş hesabın parolunu yoxlayır (hesabı silmək, parolu dəyişmək üçün). */
   async checkPassword(id: string, pw: string): Promise<boolean> {
     if (id === OWNER_ID) return verifyPassword(pw, this.config.ownerPasswordHash);

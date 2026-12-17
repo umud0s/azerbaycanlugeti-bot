@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import type { Config } from './config.js';
 import type { Db } from './db/index.js';
 import { registerAuth } from './auth.js';
+import type { GoogleKeys } from './security/google.js';
 import { registerResources } from './routes/resources.js';
 import { registerFinance } from './routes/finance.js';
 import { registerTrips } from './routes/trips.js';
@@ -24,7 +25,7 @@ import type { TravelFactory } from './ai/travel.js';
 import { registerTravel } from './routes/travel.js';
 import { registerMeds } from './routes/meds.js';
 
-export type Deps = { config: Config; db: Db; tenants?: Tenants; telegram?: TgFactory; ai?: AiFactory; travel?: TravelFactory; now?: () => Date; push?: PushSender; omdb?: OmdbFactory };
+export type Deps = { config: Config; db: Db; tenants?: Tenants; telegram?: TgFactory; ai?: AiFactory; travel?: TravelFactory; now?: () => Date; push?: PushSender; omdb?: OmdbFactory; googleKeys?: GoogleKeys };
 
 export function buildApp(deps: Deps): FastifyInstance {
   const app = Fastify({ logger: false, trustProxy: true });
@@ -33,7 +34,7 @@ export function buildApp(deps: Deps): FastifyInstance {
   const push = deps.push ?? tenants.push;
   // Axtarış sistemləri heç nəyi indekslməsin.
   app.addHook('onSend', async (_req, reply) => { reply.header('X-Robots-Tag', 'noindex, nofollow, noarchive, nosnippet'); });
-  registerAuth(app, deps.config, tenants);
+  registerAuth(app, deps.config, tenants, deps.googleKeys);
   registerUsers(app, tenants);
   registerResources(app, db, deps.now);
   registerFinance(app, db, deps.now);
