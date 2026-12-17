@@ -1,0 +1,27 @@
+# Beynim: Flutter mobile app, working plan
+
+Rules agreed with the owner
+- All identifiers, file names, class names, routes and API field names are English. User-facing text is Azerbaijani (kept in one `strings` layer so it can be translated later).
+- Step by step. Before any screen is coded, its design is shown to the owner and approved. Only then code is written.
+- The Flutter app is a client of the existing Fastify API (`personal-agent/`). Nothing is rewritten on the server except what mobile needs.
+- Secrets are typed only inside the app's Settings page, never in chat. The owner pays for every service and store fee.
+
+Stack (kept small on purpose)
+- Flutter stable, Dart 3, Material 3 with a custom teal theme ("Calm sea").
+- State: Riverpod (no code generation). Routing: go_router. HTTP: dio. Tokens: flutter_secure_storage.
+- Folder layout: `mobile/lib/{core,features/<feature>/{data,domain,ui}}`. Tests: flutter_test + a fake API.
+
+Steps
+0. Foundation: install SDK, create `mobile/` (package `app.beynim.agent`), lint rules, CI-less local checks (`flutter analyze`, `flutter test`), web build for screenshots.
+1. Design system: colors, type, spacing, glass cards, bottom navigation with centre "+" button, empty/error/loading states. **Owner approves.**
+2. Server: mobile sessions (Bearer access token + refresh token, device list, revoke), CORS not needed for native. Tests.
+3. Auth screens: sign in, sign up, 2FA code, secure token storage, auto logout on 401. **Design approved first.**
+4. Today screen: balance, "can spend today", tasks, medications, hot contacts with swipe actions. **Design approved first.**
+5. Generic list/form engine (Dart version of the web "spec" idea) so ~30 list screens are declared, not hand-written.
+6. Work, Finance, Personal sections on top of the engine; custom screens only where needed (trip planner, travel assistant).
+7. Native extras: push (FCM), biometric lock, share, offline cache of Today.
+8. Security levels 2, 3, 4 (data protection, account recovery, legal/audit) on server and app, interleaved with the steps above.
+9. Android release: signing (owner-held keys), store listing, privacy policy, data-safety form, internal testing track.
+
+Status log
+- Step 0: not started.
