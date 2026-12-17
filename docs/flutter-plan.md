@@ -24,4 +24,6 @@ Steps
 9. Android release: signing (owner-held keys), store listing, privacy policy, data-safety form, internal testing track.
 
 Status log
-- Step 0: not started.
+- Step 0: done (Flutter 3.50.3, `mobile/`, applicationId app.beynim.agent, az+en via gen-l10n).
+- Step 1: design system built and shown as real Flutter (web build) screenshots; awaiting owner review.
+- Extra approved by owner: Google sign-in and TOTP 2FA in the auth step (step 3); needs a Google OAuth client id created by the owner.
