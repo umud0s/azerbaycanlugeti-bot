@@ -108,3 +108,24 @@ describe('açıq qeydiyyat', () => {
     expect(checkPassword('Sakit-dəniz-2024', 'x@y.az')).toBeNull();
   });
 });
+
+describe('hüquqi səhifələr', () => {
+  it('/privacy və /terms girişsiz açılır, əlaqə e-poçtu yalnız təyin olunanda göstərilir', async () => {
+    const dir = fs.mkdtempSync(path.join(tmp, 'p-'));
+    const mk = async (extra: Record<string, string>) => {
+      const config = loadConfig({ SESSION_SECRET: 's'.repeat(32), OWNER_PASSWORD_HASH: await hashPassword('x-parol-12345'), DB_PATH: path.join(dir, 'app.sqlite'), PUBLIC_DIR: path.resolve('public'), ...extra });
+      const db = openDb(':memory:'); migrate(db);
+      return buildApp({ config, db });
+    };
+    const a = await mk({});
+    const r = await a.inject({ method: 'GET', url: '/privacy' });
+    expect(r.statusCode).toBe(200);
+    expect(r.body).toContain('Məxfilik siyasəti');
+    expect(r.body).not.toContain('mailto:');
+    expect((await a.inject({ method: 'GET', url: '/terms' })).statusCode).toBe(200);
+    const b = await mk({ CONTACT_EMAIL: 'salam@beynim.az' });
+    expect((await b.inject({ method: 'GET', url: '/privacy' })).body).toContain('mailto:salam@beynim.az');
+    const bad = await mk({ CONTACT_EMAIL: 'x"><script>@y.az' });
+    expect((await bad.inject({ method: 'GET', url: '/privacy' })).body).not.toContain('<script>');
+  });
+});

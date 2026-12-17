@@ -13,6 +13,8 @@ export type Config = {
   maxAccounts: number;
   /** Google ilə girişin qəbul etdiyi OAuth müştəri ID-ləri (gizli deyil; boşdursa Google girişi bağlıdır). */
   googleClientIds: string[];
+  /** Məxfilik siyasətində göstərilən əlaqə e-poçtu (boşdursa göstərilmir). */
+  contactEmail: string;
 };
 
 export function loadConfig(env: NodeJS.ProcessEnv): Config {
@@ -33,6 +35,7 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
     publicDir: path.resolve(env.PUBLIC_DIR ?? './public'),
     registration: (env.REGISTRATION ?? 'open') !== 'closed',
     maxAccounts: Number(env.MAX_ACCOUNTS ?? 500),
+    contactEmail: /^[^\s@<>"']+@[^\s@<>"']+\.[^\s@<>"']+$/.test(env.CONTACT_EMAIL ?? '') ? (env.CONTACT_EMAIL as string) : '',
     googleClientIds: (env.GOOGLE_CLIENT_IDS ?? '').split(',').map((x) => x.trim()).filter(Boolean),
   };
 }

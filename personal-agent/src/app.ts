@@ -57,6 +57,16 @@ export function buildApp(deps: Deps): FastifyInstance {
       const html = fs.readFileSync(indexFile, 'utf8').replace('</head>', `<meta name="app-version" content="${version}">\n</head>`);
       return reply.header('cache-control', 'no-store').type('text/html; charset=utf-8').send(html);
     };
+    // Məxfilik siyasəti və istifadə şərtləri: giriş tələb etmir (Google və mağaza bu ünvanı yoxlayır).
+    for (const page of ['privacy', 'terms']) {
+      const file = `${deps.config.publicDir}/${page}.html`;
+      if (!fs.existsSync(file)) continue;
+      app.get(`/${page}`, async (_req, reply) => {
+        const mail = deps.config.contactEmail;
+        const html = fs.readFileSync(file, 'utf8').replace(/<!--MAIL-->/g, mail ? `<a href="mailto:${mail}">${mail}</a>` : '');
+        return reply.type('text/html; charset=utf-8').send(html);
+      });
+    }
     app.get('/', sendIndex);
     app.get('/index.html', sendIndex);
     app.register(fastifyStatic, { root: deps.config.publicDir });

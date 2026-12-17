@@ -28,3 +28,5 @@ Status log
 - Step 1: done, design approved by the owner (az + en, same icons as web).
 - Extra approved by owner: Google sign-in and TOTP 2FA in the auth step (step 3); needs a Google OAuth client id created by the owner.
 - Step 2: done on the server (`POST /api/mobile/{login,register,google,refresh,logout}`, device list/revoke, Google ID-token verification, 2FA kept in mobile login, refresh rotation with reuse detection). Needs `GOOGLE_CLIENT_IDS` in `.env` once the owner creates the OAuth client.
+- Tooling: Flutter 3.50.3 and the Android SDK are installed in the sandbox (`/opt/sdk`), so debug APKs are built and signature-checked here. Test builds are signed with `mobile/android/app/beynim-dev.keystore` (dev only, SHA-1 CD:10:7D:B0:86:12:FA:34:13:F0:C5:30:B1:4D:0D:0E:BA:9A:00:67). Store releases use `android/key.properties` (never committed).
+- Owner tasks are described in `docs/owner-guide.md`. Privacy policy and terms are served at `/privacy` and `/terms` (contact address from `CONTACT_EMAIL`).

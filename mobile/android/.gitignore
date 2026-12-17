@@ -12,3 +12,9 @@ GeneratedPluginRegistrant.java
 key.properties
 **/*.keystore
 **/*.jks
+
+# Release imza məlumatı (yalnız sahibdə)
+key.properties
+*.jks
+*.keystore
+!beynim-dev.keystore

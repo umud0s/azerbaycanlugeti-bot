@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import { loadConfig } from './config.js';
 import { buildApp } from './app.js';
@@ -20,6 +21,8 @@ tenants.onOpen((u, db) => {
 tenants.onClose((id) => {
   const r = running.get(id);
   if (r) { r.tg.stop(); clearInterval(r.backup); running.delete(id); }
+  // Hesab silinəndə onun ehtiyat nüsxələri də silinir (məxfilik siyasətində verilən söz).
+  if (id !== OWNER_ID) fs.rmSync(path.join(config.backupDir, id), { recursive: true, force: true });
 });
 tenants.openAll();
 
