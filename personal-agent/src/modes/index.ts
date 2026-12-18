@@ -4,9 +4,10 @@ import type { Db } from '../db/index.js';
 import { registerCrud, text, reqText, moneyQ, type ResourceSpec } from '../routes/crud.js';
 import { getSetting, setSetting } from '../telegram/store.js';
 import { bakuDay, addDays, addMonths, dueDayFor } from '../money/dates.js';
+import { moreSpecs, moreSummary, registerMore } from './more.js';
 
 /** Rejimlər: «normal» hamının əsas rejimidir, qalanları peşəyə görədir. Yeni rejim əlavə etmək üçün yalnız bu siyahı və öz cədvəlləri lazımdır. */
-export const MODES = ['normal', 'taxi', 'accountant', 'doctor'] as const;
+export const MODES = ['normal', 'taxi', 'accountant', 'doctor', 'barber', 'smm', 'photographer'] as const;
 export type Mode = (typeof MODES)[number];
 const MODE_KEY = 'app_mode';
 
@@ -149,11 +150,13 @@ export function modeSummary(db: Db, nowDate: Date): ModeSummary {
       items: todays.map((v) => ({ kind: 'visit', id: v.id, title: v.patient ?? 'Pasiyent', sub: v.reason ?? '', at: v.at })),
     };
   }
-  return { mode, tiles: [], items: [] };
+  const more = moreSummary(db, mode, today);
+  return { mode, tiles: more?.tiles ?? [], items: more?.items ?? [] };
 }
 
 export function registerModes(app: FastifyInstance, db: Db, now: () => Date = () => new Date()): void {
   for (const s of makeSpecs(db, now)) registerCrud(app, db, s);
+  registerMore(app, db, now);
 
   app.get('/api/mode', async () => ({ mode: currentMode(db), modes: MODES }));
   /** Rejim yalnız göstərilən bölmələri dəyişir. Heç bir məlumat silinmir: hər rejimin öz cədvəli var. */

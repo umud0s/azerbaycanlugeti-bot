@@ -69,6 +69,7 @@ const MESSAGES: Record<string, string> = {
   NOT_SUBSCRIBED: 'Bu cihaz bildirişə abunə deyil.',
   BAD_CODE: 'Kod səhvdir və ya vaxtı keçib. Doğrulama tətbiqindəki cari kodu yazın.',
   ALREADY_ENABLED: 'İki mərhələli giriş artıq açıqdır.',
+  TIME_TAKEN: 'Bu vaxtda başqa randevu var. Başqa saat seçin.',
   REPEAT_NEEDS_DATE: 'Təkrarlanan tapşırıq üçün tarix və saat yazın.',
   BAD_TIMES: 'Saatları 08:00, 20:00 kimi yazın.',
   VALUE_RANGE: 'Dəyər real aralıqda deyil. Yoxlayın.',

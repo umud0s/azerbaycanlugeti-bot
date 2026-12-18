@@ -6,6 +6,7 @@ import { occasionView, docView, habitsFor } from '../work/life.js';
 import { quietDays, lastStep, followUpDraft, STALE_DAYS } from '../work/sales.js';
 import { categoryLabel, payTypeLabel } from '../debts.js';
 import { currentMode } from '../modes/index.js';
+import { moreReminders } from '../modes/more.js';
 
 /** `url`: bildirişə toxunanda açılacaq ünvan; `med`: bildirişdən birbaşa «Qəbul etdim» demək üçün. */
 export type Reminder = { key: string; text: string; url?: string; med?: { id: number; time: string; day: string } };
@@ -209,6 +210,7 @@ function modeReminders(db: Db, today: string, nowDate: Date, out: Reminder[]): v
   const mode = currentMode(db);
   if (mode === 'normal') return;
   const hour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Baku', hour: '2-digit', hourCycle: 'h23' }).format(nowDate));
+  moreReminders(db, mode, today, hour, bakuHm, out);
   if (mode === 'accountant' && hour >= 9) {
     const rows = db.prepare("SELECT d.id, d.title, d.due_on, d.remind_days, c.name client FROM acc_deadlines d LEFT JOIN acc_clients c ON c.id = d.client_id WHERE d.status = 'open'").all() as { id: number; title: string; due_on: string; remind_days: number; client: string | null }[];
     for (const d of rows) {

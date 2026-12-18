@@ -5,9 +5,10 @@ import { calendarSpec } from './specs-calendar.js';
 import { healthSpecs } from './specs-health.js';
 import { lifeSpecs } from './specs-life.js';
 import { modeSpecs } from './specs-modes.js';
+import { moreModeSpecs } from './specs-more.js';
 import type { Spec } from './types.js';
 
-export const SPECS: Spec[] = [...workSpecs, ...financeSpecs, ...smartSpecs, calendarSpec, ...healthSpecs, ...lifeSpecs, ...modeSpecs];
+export const SPECS: Spec[] = [...workSpecs, ...financeSpecs, ...smartSpecs, calendarSpec, ...healthSpecs, ...lifeSpecs, ...modeSpecs, ...moreModeSpecs];
 export const specById = (id: string): Spec | undefined => SPECS.find((s) => s.id === id);
 
 export type Section = { id: string; title: string; cls: string; lead: string; kids: string[] };

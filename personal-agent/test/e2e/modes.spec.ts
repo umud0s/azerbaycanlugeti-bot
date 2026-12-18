@@ -47,4 +47,26 @@ describe('peşə rejimləri (ekran)', () => {
     expect(errors).toEqual([]);
     await page.close();
   });
+
+  it('bərbər: randevu yazılır, eyni vaxta ikinci randevu rədd olunur', async () => {
+    const { page, errors } = await newPhone(browser);
+    await login(page, srv.url);
+    await page.waitForSelector('.tabs');
+    await page.evaluate(() => { location.hash = 'rejimler'; });
+    await page.waitForSelector('[data-mode="barber"]');
+    await page.click('[data-mode="barber"]');
+    await page.waitForSelector('.modehome');
+    expect(await page.$$eval('.tab', (e) => e.map((x) => (x as HTMLElement).dataset.go))).toEqual(['', 'randevular', 'bmusteriler', 'xidmetler']);
+    await page.click('.tab[data-go="randevular"]');
+    await page.waitForSelector('.fab');
+    for (let i = 0; i < 2; i++) {
+      await page.click('.fab');
+      await page.fill('#f_4', '20');
+      await page.click('[data-sheet-save]');
+      if (i === 0) await page.waitForSelector('.item .amt');
+    }
+    await page.waitForFunction(() => document.getElementById('sheet-err')?.textContent?.includes('başqa randevu'));
+    expect(errors.filter((e) => !e.includes('400'))).toEqual([]);
+    await page.close();
+  });
 });

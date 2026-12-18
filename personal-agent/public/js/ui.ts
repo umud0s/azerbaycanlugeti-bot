@@ -167,6 +167,15 @@ const SVG = (inner: string) => `<svg viewBox="0 0 24 24" fill="none" stroke="cur
 /** Bakı təqvimi ilə bu günün rəqəmi (1–31). */
 const bakuDayNumber = (): string => String(Number(new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Baku' }).slice(8, 10)));
 const TAB_ICON: Record<string, () => string> = {
+  randevular: () => SVG('<rect x="3.500" y="5" width="17" height="15.500" rx="3"/><path d="M8 3v4M16 3v4M3.500 10h17M12 12.500v3l2 1"/>'),
+  bmusteriler: () => SVG('<circle cx="9" cy="8.500" r="3.500"/><path d="M2.800 20c.6-3.600 3-5.300 6.200-5.300s5.600 1.700 6.200 5.300"/><path d="M16 5.300a3.400 3.400 0 0 1 0 6.400M18.200 14.900c1.900.6 3.100 2.200 3.500 5.100"/>'),
+  xidmetler: () => SVG('<circle cx="6.500" cy="6.500" r="2.500"/><circle cx="6.500" cy="17.500" r="2.500"/><path d="M8.500 8l11 9M8.500 16l11-9"/>'),
+  sirketler: () => SVG('<rect x="4" y="8" width="9" height="12" rx="1.500"/><path d="M13 12h5a2 2 0 0 1 2 2v6h-7M7.500 12h2M7.500 16h2M8 4h1M12 4h1"/>'),
+  kontent: () => SVG('<rect x="3.500" y="4" width="17" height="16" rx="3"/><path d="M3.500 9h17M9 9v11M15 9v11"/>'),
+  smmisler: () => SVG('<path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/>'),
+  cekilisler: () => SVG('<path d="M4 8h3l1.500-2.500h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.500"/>'),
+  fmusteriler: () => SVG('<circle cx="9" cy="8.500" r="3.500"/><path d="M2.800 20c.6-3.600 3-5.300 6.200-5.300s5.600 1.700 6.200 5.300"/><path d="M16 5.300a3.400 3.400 0 0 1 0 6.400M18.200 14.900c1.900.6 3.100 2.200 3.500 5.100"/>'),
+  fgelir: () => SVG('<path d="M4 20V4M4 20h16M8 16v-4M12 16V8M16 16v-7"/>'),
   qazanc: () => SVG('<circle cx="12" cy="12" r="8.5"/><path d="M14.800 9.200c-.6-.9-1.600-1.300-2.800-1.300-1.600 0-2.800.8-2.800 2.100 0 3 5.600 1.400 5.600 4.300 0 1.300-1.200 2.200-2.900 2.200-1.300 0-2.400-.5-3-1.500M12 6.500v1.400M12 16.100v1.400"/>'),
   taxixerc: () => SVG('<path d="M6 4.500h8v16H6zM14 8h2.500a1.500 1.500 0 0 1 1.500 1.500V16a1.500 1.500 0 0 0 3 0v-5l-2.500-2.500M8.500 8h3"/>'),
   mashin: () => SVG('<path d="M5 16.500V12l1.800-4.500a2 2 0 0 1 1.900-1.300h6.600a2 2 0 0 1 1.900 1.300L19 12v4.500M5 12h14"/><circle cx="8" cy="16.500" r="1.600"/><circle cx="16" cy="16.500" r="1.600"/><path d="M5 16.500v2M19 16.500v2"/>'),
