@@ -5,6 +5,7 @@ import { bakuToIso } from '../work/recurrence.js';
 import { occasionView, docView, habitsFor } from '../work/life.js';
 import { quietDays, lastStep, followUpDraft, STALE_DAYS } from '../work/sales.js';
 import { categoryLabel, payTypeLabel } from '../debts.js';
+import { currentMode } from '../modes/index.js';
 
 /** `url`: bildirişə toxunanda açılacaq ünvan; `med`: bildirişdən birbaşa «Qəbul etdim» demək üçün. */
 export type Reminder = { key: string; text: string; url?: string; med?: { id: number; time: string; day: string } };
@@ -118,6 +119,7 @@ export function dueReminders(db: Db, nowDate: Date): Reminder[] {
   if (Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Baku', hour: '2-digit', hourCycle: 'h23' }).format(nowDate)) >= 10) salesReminders(db, today, out);
   tripReminders(db, today, now, out);
   lifeReminders(db, today, nowDate, out);
+  modeReminders(db, today, nowDate, out);
   const sent = db.prepare('SELECT 1 FROM sent_notifications WHERE key = ?');
   return out.filter((r) => !sent.get(r.key));
 }
@@ -197,5 +199,43 @@ function lifeReminders(db: Db, today: string, nowDate: Date, out: Reminder[]): v
   if (hour >= 20) {
     const left = habitsFor(db, today, true).filter((h) => !h.done_today && h.streak >= 2);
     for (const h of left) out.push({ key: `habit:${h.id}:${today}`, url: '/#verdisler', text: `«${h.title}» seriyası ${h.streak} gündür davam edir. Bu gün hələ qeyd etməmisiniz, seriya qırılmasın.` });
+  }
+}
+
+const daysTo = (a: string, b: string): number => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 86_400_000);
+
+/** Peşə rejimi: yalnız seçilmiş rejimin xatırlatmaları gəlir (digər rejimin datası yerində qalır, amma səs-küy salmır). */
+function modeReminders(db: Db, today: string, nowDate: Date, out: Reminder[]): void {
+  const mode = currentMode(db);
+  if (mode === 'normal') return;
+  const hour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Baku', hour: '2-digit', hourCycle: 'h23' }).format(nowDate));
+  if (mode === 'accountant' && hour >= 9) {
+    const rows = db.prepare("SELECT d.id, d.title, d.due_on, d.remind_days, c.name client FROM acc_deadlines d LEFT JOIN acc_clients c ON c.id = d.client_id WHERE d.status = 'open'").all() as { id: number; title: string; due_on: string; remind_days: number; client: string | null }[];
+    for (const d of rows) {
+      const left = daysTo(today, d.due_on);
+      const who = d.client ? ` (${d.client})` : '';
+      const step = left < 0 ? 'x' : left === 0 ? '0' : left === 1 ? '1' : left <= d.remind_days ? 'a' : '';
+      if (!step) continue;
+      const text = left < 0 ? `Müddət ${-left} gün əvvəl keçib: ${d.title}${who}`
+        : left === 0 ? `Bu gün son gündür: ${d.title}${who}`
+        : `${left === 1 ? 'Sabah' : `${left} gün sonra`} son gün: ${d.title}${who}`;
+      out.push({ key: `accdl:${d.id}:${d.due_on}:${step}`, url: '/#muddetler', text });
+    }
+  }
+  if (mode === 'taxi' && hour >= 9) {
+    const rows = db.prepare('SELECT id, title, due_on, remind_days FROM taxi_services').all() as { id: number; title: string; due_on: string; remind_days: number }[];
+    for (const s of rows) {
+      const left = daysTo(today, s.due_on);
+      const step = left < 0 ? 'x' : left === 0 ? '0' : left <= s.remind_days ? 'a' : '';
+      if (!step) continue;
+      out.push({ key: `taxisvc:${s.id}:${s.due_on}:${step}`, url: '/#mashin', text: left < 0 ? `${s.title}: vaxtı ${-left} gün əvvəl keçib.` : left === 0 ? `${s.title}: bu gündür.` : `${s.title}: ${left} gün qalıb.` });
+    }
+  }
+  if (mode === 'doctor' && hour >= 8) {
+    const rows = db.prepare("SELECT v.id, v.at, v.reason, p.name patient FROM doc_visits v LEFT JOIN doc_patients p ON p.id = v.patient_id WHERE v.status = 'scheduled' ORDER BY v.at").all() as { id: number; at: string; reason: string | null; patient: string | null }[];
+    const todays = rows.filter((v) => bakuDay(v.at) === today);
+    if (todays.length) out.push({ key: `docday:${today}`, url: '/#qebullar', text: `Bu gün ${todays.length} qəbul var:\n${todays.map((v) => `${bakuHm(v.at)} ${v.patient ?? 'Pasiyent'}${v.reason ? ` · ${v.reason}` : ''}`).join('\n')}` });
+    const fu = db.prepare('SELECT v.id, v.follow_up_on f, p.name patient FROM doc_visits v LEFT JOIN doc_patients p ON p.id = v.patient_id WHERE v.follow_up_on = ?').all(today) as { id: number; f: string; patient: string | null }[];
+    for (const v of fu) out.push({ key: `docfu:${v.id}:${v.f}`, url: '/#qebullar', text: `Təkrar baxış günü: ${v.patient ?? 'Pasiyent'}` });
   }
 }

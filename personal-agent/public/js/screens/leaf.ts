@@ -60,7 +60,7 @@ export async function leafView(id: string, onChange: () => void): Promise<string
   const d = await spec.load(chip);
   const rows = spec.rows(d, chip);
   state = { spec, d, chip, rows };
-  const par = sectionById(spec.parent)!;
+  const par = sectionById(spec.parent) ?? { id: '', title: 'Bu gün' };
   let h = `<div class="screen"><div class="top"><button class="back" data-go="${par.id}">${ICON_BACK}${esc(par.title)}</button></div>`;
   h += `<div class="head3"><h1>${esc(spec.title)}</h1></div>`;
   const tiles = spec.tiles(d);

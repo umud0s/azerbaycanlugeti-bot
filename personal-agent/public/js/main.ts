@@ -13,6 +13,8 @@ import { play, unlockAudio } from './sound.js';
 import { registerWorker } from './push.js';
 import { watchUpdates } from './update.js';
 import { initGestures } from './gestures.js';
+import { modesView, modeHomeView, loadMode, switchMode, getMode } from './screens/modes.js';
+import { modeDef, modeOfSpec, type ModeId } from './modes.js';
 
 void registerWorker();
 watchUpdates();
@@ -35,12 +37,21 @@ function hideSplash(): void {
 let pendingAdd = '';
 
 /* Alt naviqasiya bir dəfə qurulur və heç vaxt yenidən çəkilmir: ekranlar dəyişəndə yerində qalır, yalnız aktiv nişan dəyişir. */
+const navTabs = () => (getMode() === 'normal' ? undefined : [{ id: '', label: 'Bu gün' }, ...modeDef(getMode()).tabs]);
 document.body.insertAdjacentHTML('beforeend', tabBar(''));
-const nav = document.querySelector<HTMLElement>('.tabs')!;
+let nav = document.querySelector<HTMLElement>('.tabs')!;
 nav.hidden = true;
+/** Rejim dəyişəndə naviqasiya həmin rejimin bölmələri ilə yenidən qurulur. */
+function rebuildNav(): void {
+  nav.remove();
+  document.body.insertAdjacentHTML('beforeend', tabBar('', navTabs()));
+  nav = document.querySelector<HTMLElement>('.tabs')!;
+  nav.hidden = true;
+}
 const SECTION_OF = (h: string): string | null => {
   if (h === '') return '';
-  if (h === 'ayarlar') return null;
+  if (h === 'ayarlar' || h === 'rejimler') return null;
+  if (getMode() !== 'normal') return modeDef(getMode()).tabs.some((t) => t.id === h) ? h : '';
   if (SECTIONS.some((s) => s.id === h)) return h;
   if (h.startsWith('seyahet')) return 'sexsi';
   return SPECS.find((s) => s.id === h)?.parent ?? '';
@@ -61,13 +72,18 @@ async function render(): Promise<void> {
   const h = location.hash.replace('#', '');
   try {
     let html: string;
-    if (h === 'ayarlar') html = await settingsView();
+    // Rejimdə yalnız həmin rejimin bölmələri açılır; qalan ünvanlar ana səhifəyə qaytarır.
+    const m = getMode();
+    const modeSpec = modeOfSpec(h);
+    if (h !== '' && h !== 'ayarlar' && h !== 'rejimler' && ((m !== 'normal' && modeSpec?.id !== m) || (m === 'normal' && modeSpec))) { location.hash = ''; return; }
+    if (h === 'rejimler') html = modesView();
+    else if (h === 'ayarlar') html = await settingsView();
     else if (SECTIONS.some((s) => s.id === h)) html = await sectionView(h);
     else if (h === 'seyahet/ask') html = await askView();
     else if (/^seyahet\/ask\/\d+$/.test(h)) html = await askResultView(Number(h.slice(12)), () => void render());
     else if (/^seyahet\/\d+$/.test(h)) html = await tripView(Number(h.slice(8)), () => void render());
     else if (SPECS.some((s) => s.id === h)) html = await leafView(h, () => void render());
-    else html = await homeView();
+    else html = m === 'normal' ? await homeView() : await modeHomeView();
     if (token !== renderToken) return;
     const y = window.scrollY;
     app.innerHTML = html;
@@ -84,7 +100,7 @@ async function render(): Promise<void> {
 let lastHash = '';
 
 function start(): void {
-  void render();
+  void loadMode().then((m) => { if (m !== 'normal') rebuildNav(); return render(); });
 }
 
 setAuthHandler(() => { closeSheet(); hideNav(); showLogin(app, start); hideSplash(); });
@@ -115,7 +131,18 @@ document.addEventListener('click', (e) => {
   clickSound(el);
   if (el.closest('[data-logout]')) { void api('POST', '/logout').then(() => { hideNav(); showLogin(app, start); }); return; }
   if (el.closest('[data-quick]')) {
-    openQuick((spec) => { pendingAdd = spec; if (location.hash.replace('#', '') === spec) void render(); else location.hash = spec; });
+    const mq = getMode() === 'normal' ? undefined : modeDef(getMode()).quick;
+    openQuick((spec) => { pendingAdd = spec; if (location.hash.replace('#', '') === spec) void render(); else location.hash = spec; }, mq);
+    return;
+  }
+  const sw = el.closest<HTMLElement>('[data-mode]');
+  if (sw) {
+    const id = sw.dataset.mode as ModeId;
+    void switchMode(id).then(() => {
+      rebuildNav();
+      toast(id === 'normal' ? 'Adi rejimə qayıtdınız. Rejimdəki məlumatlar saxlanıldı.' : `${modeDef(id).title} rejimi açıldı. Adi rejimdəki məlumatlar saxlanılır.`);
+      if (location.hash === '' || location.hash === '#') void render(); else location.hash = '';
+    }, (e) => toast(errorText(e)));
     return;
   }
   const done = el.closest<HTMLElement>('[data-done]');

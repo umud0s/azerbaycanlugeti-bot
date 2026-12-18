@@ -613,3 +613,12 @@ a.btn, a.btn:visited { color: var(--ink); text-decoration: none; }
 .trow .dot.k-occasion { background: #c9b3e6; border-color: #c9b3e6; }
 .trow .dot.k-document { background: var(--alert); border-color: var(--alert); }
 .trow .dot.k-habit { background: var(--cu2); border-color: var(--cu2); }
+
+/* Peşə rejimləri */
+.modelink { display: block; width: 100%; margin: 18px 0 4px; padding: 12px 8px; background: none; border: 0; color: var(--mute); font: inherit; font-size: 15px; text-align: center; text-decoration: underline; text-underline-offset: 3px; }
+.modecard { margin-top: 12px; }
+.modecard.on { box-shadow: inset 0 0 0 2px var(--cu2); }
+.modecard h2 { margin: 0 0 6px; }
+.modecard p { margin: 0 0 10px; }
+.modehome .btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.setrow .ss { color: var(--mute); font-size: 14px; }

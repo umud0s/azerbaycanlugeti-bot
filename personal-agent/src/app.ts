@@ -6,6 +6,7 @@ import type { Db } from './db/index.js';
 import { registerAuth } from './auth.js';
 import type { GoogleKeys } from './security/google.js';
 import { registerResources } from './routes/resources.js';
+import { registerModes } from './modes/index.js';
 import { registerFinance } from './routes/finance.js';
 import { registerTrips } from './routes/trips.js';
 import { registerSettings, type TgFactory } from './routes/settings.js';
@@ -37,6 +38,7 @@ export function buildApp(deps: Deps): FastifyInstance {
   registerAuth(app, deps.config, tenants, deps.googleKeys);
   registerUsers(app, tenants);
   registerResources(app, db, deps.now);
+  registerModes(app, db, deps.now);
   registerFinance(app, db, deps.now);
   registerTrips(app, db, deps.now);
   registerMeds(app, db, deps.now);
