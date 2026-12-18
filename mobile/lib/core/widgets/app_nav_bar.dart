@@ -1,37 +1,28 @@
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/l10n.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
+import 'nav_item.dart';
 
-enum AppTab {
-  today('/today', 'assets/icons/nav_today.svg'),
-  work('/work', 'assets/icons/nav_work.svg'),
-  finance('/finance', 'assets/icons/nav_finance.svg'),
-  personal('/personal', 'assets/icons/nav_personal.svg');
-
-  const AppTab(this.path, this.icon);
-  final String path;
-  final String icon;
-
-  String label(BuildContext context) {
-    final l10n = context.l10n;
-    return switch (this) {
-      AppTab.today => l10n.navToday,
-      AppTab.work => l10n.navWork,
-      AppTab.finance => l10n.navFinance,
-      AppTab.personal => l10n.navPersonal,
-    };
-  }
+/// The four standard tabs.
+List<NavItem> standardNav(BuildContext context) {
+  final l10n = context.l10n;
+  return [
+    NavItem(path: '/today', label: l10n.navToday, icon: NavItem.svg('assets/icons/nav_today.svg')),
+    NavItem(path: '/work', label: l10n.navWork, icon: NavItem.svg('assets/icons/nav_work.svg')),
+    NavItem(path: '/finance', label: l10n.navFinance, icon: NavItem.svg('assets/icons/nav_finance.svg')),
+    NavItem(path: '/personal', label: l10n.navPersonal, icon: NavItem.svg('assets/icons/nav_personal.svg')),
+  ];
 }
 
 /// Floating bottom navigation: two tabs, a raised "+" button, two tabs. Always visible and fixed.
 class AppNavBar extends StatelessWidget {
-  const AppNavBar({super.key, required this.current, required this.onSelect, required this.onQuickAdd});
+  const AppNavBar({super.key, required this.current, required this.items, required this.onSelect, required this.onQuickAdd});
 
-  final AppTab current;
-  final ValueChanged<AppTab> onSelect;
+  final String current;
+  final List<NavItem> items;
+  final ValueChanged<String> onSelect;
   final VoidCallback onQuickAdd;
 
   @override
@@ -54,11 +45,11 @@ class AppNavBar extends StatelessWidget {
               ),
               child: Row(
                 children: [
-                  _tab(context, AppTab.today),
-                  _tab(context, AppTab.work),
+                  _tab(items[0]),
+                  _tab(items[1]),
                   const SizedBox(width: 76),
-                  _tab(context, AppTab.finance),
-                  _tab(context, AppTab.personal),
+                  _tab(items[2]),
+                  _tab(items[3]),
                 ],
               ),
             ),
@@ -91,16 +82,16 @@ class AppNavBar extends StatelessWidget {
     );
   }
 
-  Widget _tab(BuildContext context, AppTab tab) {
-    final on = tab == current;
+  Widget _tab(NavItem item) {
+    final on = item.path == current;
     return Expanded(
       child: Semantics(
         button: true,
         selected: on,
-        label: tab.label(context),
+        label: item.label,
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTap: () => onSelect(tab),
+          onTap: () => onSelect(item.path),
           child: Center(
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 160),
@@ -110,14 +101,7 @@ class AppNavBar extends StatelessWidget {
                 color: on ? const Color(0x337FB8C0) : Colors.transparent,
                 borderRadius: BorderRadius.circular(16),
               ),
-              child: Center(
-                child: SvgPicture.asset(
-                  tab.icon,
-                  width: 25,
-                  height: 25,
-                  colorFilter: ColorFilter.mode(on ? AppColors.accent : AppColors.mute, BlendMode.srcIn),
-                ),
-              ),
+              child: Center(child: item.icon(on ? AppColors.accent : AppColors.mute)),
             ),
           ),
         ),

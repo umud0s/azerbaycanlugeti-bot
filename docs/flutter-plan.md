@@ -30,3 +30,9 @@ Status log
 - Step 2: done on the server (`POST /api/mobile/{login,register,google,refresh,logout}`, device list/revoke, Google ID-token verification, 2FA kept in mobile login, refresh rotation with reuse detection). Needs `GOOGLE_CLIENT_IDS` in `.env` once the owner creates the OAuth client.
 - Tooling: Flutter 3.50.3 and the Android SDK are installed in the sandbox (`/opt/sdk`), so debug APKs are built and signature-checked here. Test builds are signed with `mobile/android/app/beynim-dev.keystore` (dev only, SHA-1 CD:10:7D:B0:86:12:FA:34:13:F0:C5:30:B1:4D:0D:0E:BA:9A:00:67). Store releases use `android/key.properties` (never committed).
 - Owner tasks are described in `docs/owner-guide.md`. Privacy policy and terms are served at `/privacy` and `/terms` (contact address from `CONTACT_EMAIL`).
+
+### Status: modes and the real server connection (2026-12-18)
+- Done: API client (Bearer, automatic refresh, one retry), secure token storage, real sign in / sign up (a code field appears when the account has 2FA), route guard.
+- Done: generic list/form engine (`lib/features/engine`), driven by `ListSpec`s; all seven modes' screens (`lib/features/modes/data`): taxi, accountant, doctor, barber, SMM, photo/video. Mode switch keeps data; nav and "+" follow the mode; settings screen with language, modes, sign out.
+- Verified: `flutter test` (unit) and `test/live_test.dart` against a real local server (`personal-agent/scripts/dev-mobile-server.ts`), plus a Flutter web build driven in a browser (sign in, modes, lists, forms).
+- Not done yet: Google sign-in (needs the Web Client ID), Today with real data, the standard sections (Work, Finance, Personal) on the engine, push, biometric lock, offline cache, release build.

@@ -1,4 +1,10 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../../../core/api/api_client.dart';
+import '../../../core/api/errors.dart';
+import '../../../core/auth/session.dart';
+import '../../../core/util/tr.dart';
 
 import '../../../core/l10n/l10n.dart';
 import '../../../core/theme/app_colors.dart';
@@ -10,19 +16,23 @@ import '../../../core/widgets/language_switch.dart';
 import '../../../core/widgets/pill_button.dart';
 import '../../../core/widgets/segmented_pills.dart';
 
-/// Sign in / sign up. Design preview: no network yet.
-class LoginScreen extends StatefulWidget {
+/// Sign in / sign up with email and password. A second-factor code field appears when the account has 2FA on.
+class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
 
   @override
-  State<LoginScreen> createState() => _LoginScreenState();
+  ConsumerState<LoginScreen> createState() => _LoginScreenState();
 }
 
-class _LoginScreenState extends State<LoginScreen> {
+class _LoginScreenState extends ConsumerState<LoginScreen> {
   int _tab = 0;
   final _name = TextEditingController();
   final _email = TextEditingController();
   final _password = TextEditingController();
+  final _code = TextEditingController();
+  bool _needCode = false;
+  bool _busy = false;
+  String? _error;
 
   bool get _isSignUp => _tab == 1;
 
@@ -31,12 +41,32 @@ class _LoginScreenState extends State<LoginScreen> {
     _name.dispose();
     _email.dispose();
     _password.dispose();
+    _code.dispose();
     super.dispose();
+  }
+
+  Future<void> _submit() async {
+    final lang = Localizations.localeOf(context).languageCode;
+    setState(() { _busy = true; _error = null; });
+    try {
+      final s = ref.read(sessionProvider.notifier);
+      if (_isSignUp) {
+        await s.signUp(_name.text.trim(), _email.text.trim(), _password.text);
+      } else {
+        await s.signIn(_email.text.trim(), _password.text, code: _code.text.trim());
+      }
+    } on ApiException catch (e) {
+      if (e.code == 'CODE_REQUIRED') _needCode = true;
+      if (mounted) setState(() { _busy = false; _error = errorMessage(e, lang); });
+    } catch (e) {
+      if (mounted) setState(() { _busy = false; _error = errorMessage(e, lang); });
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final lang = Localizations.localeOf(context).languageCode;
     return Scaffold(
       body: AppBackground(
         child: SafeArea(
@@ -72,9 +102,14 @@ class _LoginScreenState extends State<LoginScreen> {
                 const SizedBox(height: 4),
                 GlassTextField(label: l10n.fieldEmail, controller: _email, keyboardType: TextInputType.emailAddress, textInputAction: TextInputAction.next),
                 const SizedBox(height: 12),
-                GlassTextField(label: l10n.fieldPassword, controller: _password, obscure: true, textInputAction: TextInputAction.done),
+                GlassTextField(label: l10n.fieldPassword, controller: _password, obscure: true, textInputAction: TextInputAction.done, onSubmitted: (_) => _submit()),
+                if (_needCode && !_isSignUp) ...[
+                  const SizedBox(height: 12),
+                  GlassTextField(label: const Tr('Doğrulama kodu', 'Verification code').byCode(lang), controller: _code, keyboardType: TextInputType.number, textInputAction: TextInputAction.done, onSubmitted: (_) => _submit()),
+                ],
+                if (_error != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_error!, textAlign: TextAlign.center, style: AppText.meta.copyWith(color: AppColors.alert, fontSize: 15))),
                 const SizedBox(height: 18),
-                PillButton(label: _isSignUp ? l10n.tabSignUp : l10n.tabSignIn, onPressed: () {}),
+                PillButton(label: _isSignUp ? l10n.tabSignUp : l10n.tabSignIn, busy: _busy, onPressed: _submit),
                 const SizedBox(height: 16),
                 Row(children: [
                   const Expanded(child: Divider(color: AppColors.glassEdge)),
@@ -82,7 +117,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   const Expanded(child: Divider(color: AppColors.glassEdge)),
                 ]),
                 const SizedBox(height: 16),
-                GhostButton(label: l10n.continueWithGoogle, onPressed: () {}, leading: const _GoogleMark()),
+                GhostButton(label: l10n.continueWithGoogle, onPressed: () => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(errorMessage(const ApiException('GOOGLE_DISABLED'), lang)))), leading: const _GoogleMark()),
                 const SizedBox(height: 22),
                 if (!_isSignUp) Center(child: Text(l10n.forgotPassword, style: AppText.meta.copyWith(fontSize: 15))),
                 const SizedBox(height: 24),
